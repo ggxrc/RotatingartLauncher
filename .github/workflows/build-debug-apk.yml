@@ -32,7 +32,10 @@ jobs:
           java-version: '21'
 
       - name: Install Android NDK r28 and CMake
-        run: sdkmanager --install 'ndk;29.0.14206865' 'cmake;3.22.1'
+        run: |
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | $SDKM --licenses >/dev/null || true
+          $SDKM --install 'ndk;29.0.14206865' 'cmake;3.22.1'
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew

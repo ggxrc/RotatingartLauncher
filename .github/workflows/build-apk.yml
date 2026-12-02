@@ -99,15 +99,16 @@ jobs:
         id: install_sdk
         run: |
           echo "::group::安装 SDK 组件"
-          sdkmanager --install \
+          SDKM=$(ls "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          $SDKM --install \
             "platforms;android-${ANDROID_COMPILE_SDK}" \
             "build-tools;${ANDROID_BUILD_TOOLS}" \
             "ndk;${ANDROID_NDK_VERSION}" \
             "cmake;${ANDROID_CMAKE_VERSION}" \
-            2>&1 | tee sdk-install.log
+            2>&1 | tee sdk-install.log; test ${PIPESTATUS[0]} -eq 0
           echo "::endgroup::"
           
-          yes | sdkmanager --licenses || true
+          yes | $SDKM --licenses || true
           echo "installed=true" >> $GITHUB_OUTPUT
 
       - name: Make gradlew executable
