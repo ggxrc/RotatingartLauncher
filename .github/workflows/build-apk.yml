@@ -95,9 +95,6 @@ jobs:
           distribution: 'temurin'
           cache: 'gradle'  # 与上面的缓存互补
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install SDK Components
         id: install_sdk
         run: |
@@ -224,7 +221,7 @@ jobs:
           
           echo "签名文件: $UNSIGNED"
           
-          ${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner sign \
+          ${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner sign \
             --ks debug.keystore \
             --ks-key-alias androiddebugkey \
             --ks-pass pass:android \
@@ -238,7 +235,7 @@ jobs:
           fi
           
           # 验证签名
-          ${ANDROID_SDK_ROOT}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner verify -v "$RELEASE_DIR/app-release-safe.apk" | head -5
+          ${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner verify -v "$RELEASE_DIR/app-release-safe.apk" | head -5
           
           rm -f "$UNSIGNED" "$UNSIGNED.idsig" debug.keystore
           
