@@ -35,7 +35,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install Android NDK r28 and CMake
-        run: sdkmanager --install 'ndk;28.0.12433566' 'cmake;3.22.1'
+        run: sdkmanager --install 'ndk;29.0.14206865' 'cmake;3.22.1'
 
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
