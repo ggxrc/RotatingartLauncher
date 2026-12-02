@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>SteamPatch</AssemblyName>
+    <RootNamespace>SteamPatch</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>annotations</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Source/SteamPatch/*.cs" />
+    <ProjectReference Include="Source/RAL.SteamBridge/RAL.SteamBridge.csproj" ReferenceOutputAssembly="false" />
+    <Reference Include="Mono.Cecil" HintPath="lib/Mono.Cecil.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="lib/0Harmony.dll" Private="false" />
+    <EmbeddedResource Include="lib/*" Exclude="lib/RAL.SteamBridge.dll" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Source/RAL.SteamBridge/bin/$(Configuration)/net8.0/RAL.SteamBridge.dll" LogicalName="RAL.SteamBridge.dll" />
+  </ItemGroup>
+</Project>
