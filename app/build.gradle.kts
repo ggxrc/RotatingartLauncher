@@ -127,6 +127,10 @@ android {
     }
 
     packaging {
+        resources {
+            // JavaSteam / Ktor / BouncyCastle 的重复元数据
+            excludes += listOf("META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties", "META-INF/versions/**", "META-INF/DEPENDENCIES")
+        }
         jniLibs {
             useLegacyPackaging = true
             pickFirsts += listOf(
@@ -146,6 +150,13 @@ dependencies {
     // 从 ralib 迁移的依赖
     implementation(libs.sevenzip.jbinding.android)
     implementation(libs.gson)
+
+    // Steam 客户端 (登录 / Depot 下载 / Steam Cloud)
+    implementation(libs.javasteam)
+    implementation(libs.javasteam.depotdownloader)
+    implementation(libs.bouncycastle.bcprov)
+    implementation(libs.protobuf.java)
+    implementation("${libs.zstd.jni.get()}@aar")
 
     // AndroidX 核心库
     implementation(libs.core.ktx)

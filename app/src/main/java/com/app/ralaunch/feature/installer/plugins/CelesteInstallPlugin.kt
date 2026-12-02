@@ -24,6 +24,13 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
     override val supportedGames = listOf(GameDefinition.CELESTE, GameDefinition.EVEREST)
 
     override fun detectGame(gameFile: File): GameDetectResult? {
+        // Steam 下载得到的是目录（DepotDownloader 输出），直接以 Celeste.exe 判定
+        if (gameFile.isDirectory) {
+            return if (File(gameFile, GameDefinition.CELESTE.launchTarget).isFile) {
+                GameDetectResult(GameDefinition.CELESTE)
+            } else null
+        }
+
         val fileName = gameFile.name.lowercase()
 
         if (fileName.endsWith(".zip") && fileName.contains("celeste")) {
@@ -62,8 +69,15 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
 
                 if (!gameStorageRoot.exists()) gameStorageRoot.mkdirs()
 
-                // 解压游戏本体
-                val extractResult = GameExtractorUtils.extractZip(
+                // 解压游戏本体（Steam 来源为目录，直接复制）
+                val extractResult = if (gameFile.isDirectory) {
+                    try {
+                        gameFile.copyRecursively(gameStorageRoot, overwrite = true)
+                        GameExtractorUtils.ExtractResult.Success(gameStorageRoot)
+                    } catch (e: Exception) {
+                        GameExtractorUtils.ExtractResult.Error(e.message ?: "copy failed")
+                    }
+                } else GameExtractorUtils.extractZip(
                     zipFile = gameFile,
                     outputDir = gameStorageRoot,
                     progressCallback = { msg, progress ->
