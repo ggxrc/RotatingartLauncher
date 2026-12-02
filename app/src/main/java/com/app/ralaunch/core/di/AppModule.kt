@@ -37,6 +37,10 @@ import com.app.ralaunch.feature.gog.data.api.GogAuthClient
 import com.app.ralaunch.feature.gog.data.api.GogWebsiteApi
 import com.app.ralaunch.feature.gog.domain.ModLoaderConfigManager
 import com.app.ralaunch.feature.gog.vm.GogViewModel
+import com.app.ralaunch.feature.steam.data.SteamGameDownloader
+import com.app.ralaunch.feature.steam.data.SteamSession
+import com.app.ralaunch.feature.steam.data.SteamTokenStore
+import com.app.ralaunch.feature.steam.vm.SteamViewModel
 import com.app.ralaunch.feature.init.vm.InitializationViewModel
 import com.app.ralaunch.feature.installer.vm.InstallerViewModel
 import com.app.ralaunch.feature.main.update.LauncherUpdateChecker
@@ -194,6 +198,12 @@ val appModule = module {
         ModLoaderConfigManager(androidContext())
     }
 
+    single { SteamTokenStore(androidContext()) }
+
+    single { SteamSession(androidContext(), get()) }
+
+    single { SteamGameDownloader(get()) }
+
     single {
         SponsorRepositoryService(androidContext())
     }
@@ -272,6 +282,15 @@ val appModule = module {
             websiteApi = get(),
             downloader = get(),
             modLoaderConfigManager = get()
+        )
+    }
+
+    viewModel {
+        SteamViewModel(
+            appContext = androidContext(),
+            session = get(),
+            downloader = get(),
+            tokenStore = get()
         )
     }
 

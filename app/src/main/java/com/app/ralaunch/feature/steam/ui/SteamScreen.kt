@@ -1,0 +1,191 @@
+package com.app.ralaunch.feature.steam.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.app.ralaunch.R
+import com.app.ralaunch.feature.steam.model.SteamCloudDirection
+import com.app.ralaunch.feature.steam.model.SteamDownloadState
+import com.app.ralaunch.feature.steam.model.SteamGuardType
+import com.app.ralaunch.feature.steam.model.SteamLoginState
+import com.app.ralaunch.feature.steam.vm.SteamUiState
+
+@Composable
+fun SteamScreen(
+    state: SteamUiState,
+    onLogin: (String, String) -> Unit,
+    onLogout: () -> Unit,
+    onGuardCode: (String) -> Unit,
+    onGuardCancel: () -> Unit,
+    onDownload: () -> Unit,
+    onSync: (SteamCloudDirection) -> Unit,
+    onDismissConflict: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(stringResource(R.string.steam_title), style = MaterialTheme.typography.headlineSmall)
+
+        when (val login = state.login) {
+            is SteamLoginState.LoggedIn -> LoggedInContent(login, state, onLogout, onDownload, onSync)
+            is SteamLoginState.Connecting, is SteamLoginState.NeedsGuard -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text(stringResource(R.string.steam_connecting))
+                }
+            }
+            else -> {
+                if (login is SteamLoginState.Failed) {
+                    Text(
+                        stringResource(R.string.steam_login_failed, login.message),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                LoginForm(onLogin)
+            }
+        }
+    }
+
+    (state.login as? SteamLoginState.NeedsGuard)?.let { GuardDialog(it, onGuardCode, onGuardCancel) }
+
+    state.cloudConflictLocalNewer?.let { localNewer ->
+        AlertDialog(
+            onDismissRequest = onDismissConflict,
+            title = { Text(stringResource(R.string.steam_cloud_conflict_title)) },
+            text = {
+                val newer = stringResource(if (localNewer) R.string.steam_cloud_local else R.string.steam_cloud_remote)
+                Text(stringResource(R.string.steam_cloud_conflict_body, newer))
+            },
+            confirmButton = {
+                TextButton(onClick = { onSync(SteamCloudDirection.PREFER_LOCAL) }) {
+                    Text(stringResource(R.string.steam_cloud_use_local))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { onSync(SteamCloudDirection.PREFER_REMOTE) }) {
+                    Text(stringResource(R.string.steam_cloud_use_remote))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun LoginForm(onLogin: (String, String) -> Unit) {
+    var user by rememberSaveable { mutableStateOf("") }
+    // A senha não é salva em rememberSaveable: o estado salvo vai para o Bundle do sistema.
+    var pass by androidx.compose.runtime.remember { mutableStateOf("") }
+    OutlinedTextField(
+        value = user, onValueChange = { user = it }, singleLine = true,
+        label = { Text(stringResource(R.string.steam_username)) },
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = pass, onValueChange = { pass = it }, singleLine = true,
+        label = { Text(stringResource(R.string.steam_password)) },
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(onClick = { onLogin(user, pass); pass = "" }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.steam_login))
+    }
+}
+
+@Composable
+private fun LoggedInContent(
+    login: SteamLoginState.LoggedIn,
+    state: SteamUiState,
+    onLogout: () -> Unit,
+    onDownload: () -> Unit,
+    onSync: (SteamCloudDirection) -> Unit
+) {
+    Text(stringResource(R.string.steam_signed_in_as, login.accountName))
+
+    val dl = state.download
+    Button(
+        onClick = onDownload,
+        enabled = dl !is SteamDownloadState.Running,
+        modifier = Modifier.fillMaxWidth()
+    ) { Text(stringResource(R.string.steam_download_celeste)) }
+    Text(stringResource(R.string.steam_download_hint), style = MaterialTheme.typography.bodySmall)
+    when (dl) {
+        is SteamDownloadState.Running -> {
+            LinearProgressIndicator(progress = { dl.percent }, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.steam_downloading, (dl.percent * 100).toInt()))
+        }
+        is SteamDownloadState.Failed ->
+            Text(stringResource(R.string.steam_download_failed, dl.message), color = MaterialTheme.colorScheme.error)
+        else -> Unit
+    }
+
+    Text(stringResource(R.string.steam_cloud_title), style = MaterialTheme.typography.titleMedium)
+    OutlinedButton(
+        onClick = { onSync(SteamCloudDirection.AUTO) },
+        enabled = !state.cloudBusy,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(stringResource(if (state.cloudBusy) R.string.steam_cloud_syncing else R.string.steam_cloud_sync))
+    }
+
+    TextButton(onClick = onLogout) { Text(stringResource(R.string.steam_logout)) }
+}
+
+@Composable
+private fun GuardDialog(
+    state: SteamLoginState.NeedsGuard,
+    onSubmit: (String) -> Unit,
+    onCancel: () -> Unit
+) {
+    var code by androidx.compose.runtime.remember { mutableStateOf("") }
+    val c = state.challenge
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text("Steam Guard") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    if (c.type == SteamGuardType.EMAIL_CODE)
+                        stringResource(R.string.steam_guard_email, c.emailHint ?: "")
+                    else stringResource(R.string.steam_guard_device)
+                )
+                if (c.previousCodeWrong) {
+                    Text(stringResource(R.string.steam_guard_wrong), color = MaterialTheme.colorScheme.error)
+                }
+                OutlinedTextField(
+                    value = code, onValueChange = { code = it.uppercase() }, singleLine = true,
+                    label = { Text(stringResource(R.string.steam_guard_code)) }
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSubmit(code) }) { Text(stringResource(R.string.steam_confirm)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.steam_cancel)) } }
+    )
+}

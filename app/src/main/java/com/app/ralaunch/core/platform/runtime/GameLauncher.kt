@@ -59,7 +59,7 @@ object GameLauncher {
      * 默认数据目录名称
      * Default data directory name
      */
-    private const val DEFAULT_DATA_DIR_NAME = "RALauncher"
+    const val DEFAULT_DATA_DIR_NAME = "RALauncher"
 
     /**
      * SDL JNI 环境是否已初始化

@@ -106,6 +106,7 @@ import com.app.ralaunch.feature.controls.ui.ControlLayoutScreenWrapper
 import com.app.ralaunch.feature.filebrowser.ui.FileBrowserScreenWrapper
 import com.app.ralaunch.feature.gog.ui.DownloadScreenWrapper
 import com.app.ralaunch.feature.installer.ui.InstallerScreenWrapper
+import com.app.ralaunch.feature.steam.ui.DownloadSourceHost
 import com.app.ralaunch.feature.installer.ui.rememberInstallerRouteActions
 import com.app.ralaunch.feature.main.contracts.AppUpdateUiModel
 import com.app.ralaunch.feature.main.contracts.ForceAnnouncementUiModel
@@ -705,11 +706,18 @@ class MainActivityCompose : BaseActivity() {
                             )
                         }
                         is Screen.Download -> {
-                            DownloadScreenWrapper(
-                                onBack = { navState.navigateToGames() },
-                                onNavigateToImport = { gamePath, modLoaderPath, gameName ->
-                                    installerActions.prefillFromDownload(gamePath, modLoaderPath, gameName)
-                                    navState.navigateTo(Screen.Import)
+                            val openImport = { gamePath: String?, modLoaderPath: String?, gameName: String? ->
+                                installerActions.prefillFromDownload(gamePath, modLoaderPath, gameName)
+                                navState.navigateTo(Screen.Import)
+                            }
+                            DownloadSourceHost(
+                                onNavigateToImport = openImport,
+                                gogContent = { contentModifier ->
+                                    DownloadScreenWrapper(
+                                        onBack = { navState.navigateToGames() },
+                                        onNavigateToImport = openImport,
+                                        modifier = contentModifier
+                                    )
                                 }
                             )
                         }
