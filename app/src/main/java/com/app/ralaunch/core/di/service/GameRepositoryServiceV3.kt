@@ -3,6 +3,7 @@ package com.app.ralaunch.core.di.service
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.core.common.util.FileUtils
 import com.app.ralaunch.core.di.contract.IGameRepositoryServiceV3
+import com.app.ralaunch.core.model.GameEngine
 import com.app.ralaunch.core.model.GameItem
 import com.app.ralaunch.core.model.GameList
 import com.app.ralaunch.core.platform.AppConstants
@@ -117,7 +118,9 @@ class GameRepositoryServiceV3(
             if (!gameListPathFull.exists()) return emptyList()
 
             val gameList = json.decodeFromString<GameList>(gameListPathFull.readText())
-            gameList.games.mapNotNull(::loadGameInfo).also(::attachRepository)
+            gameList.games.mapNotNull(::loadGameInfo)
+                .filterNot { it.launchEngine == GameEngine.NOITADROID }
+                .also(::attachRepository)
         } catch (e: Exception) {
             AppLog.e(TAG, "加载游戏列表失败: ${e.message}", e)
             emptyList()

@@ -48,11 +48,6 @@ import org.libsdl.app2.SDLActivity
 /**
  * SDL2 游戏运行界面（Android 视频后端）
  *
- * SDL2 与 SDL3 各自需要一套 Java 胶水层，本工程用「包名 +2」把它们分开：
- *  - SDL3：[com.app.ralaunch.feature.game.ui.legacy.GameActivity] 继承 org.libsdl.app.SDLActivity
- *  - SDL2：本类继承 org.libsdl.app2.SDLActivity（SDL2 官方胶水层，包名整体 +2）
- * 两者因此可以同时存在于同一个 APK，而各自的 native 方法注册（JNI 前缀）互不干扰。
- *
  * 分工：
  *  - 窗口 / Surface / 触摸 / 按键 / 剪贴板 / 手柄等由 SDL 的 Java 胶水层负责，
  *    我们不再自己创建 SurfaceView，窗口和 Surface 由 SDL2 Android 胶水层管理；
@@ -68,7 +63,6 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         private const val CONTROL_EDITOR_REQUEST_CODE = 2001
         private const val GAME_STACK_SIZE_BYTES = 8L * 1024 * 1024
 
-        // 与 GameActivity（SDL3）完全相同的 extras，保证 GamePresenter 的解析逻辑两边通用
         const val EXTRA_GAME_STORAGE_ID = "GAME_STORAGE_ID"
         const val EXTRA_GAME_EXE_PATH = "GAME_EXE_PATH"
         const val EXTRA_GAME_ARGS = "GAME_ARGS"
@@ -135,7 +129,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         }
     }
 
-    // MVP：复用与 SDL3 相同的 GamePresenter
+    // GamePresenter 负责启动游戏程序集
     private val presenter: GamePresenter = GamePresenter()
 
     // Compose（虚拟按键/悬浮菜单）需要的 ViewTree owners：SDL 胶水层是普通 Activity，不带这些
@@ -151,7 +145,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
 
     private var gameThread: Thread? = null
 
-    // RAL 悬浮菜单（悬浮球）与虚拟按键：与 SDL3 的 GameActivity 完全一致
+    // RAL 悬浮菜单（悬浮球）与虚拟按键
     private val virtualControlsManager = GameVirtualControlsManager()
 
     private var fullscreenManager: GameFullscreenManager? = null
@@ -173,7 +167,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
      * 强制横屏。
      *
      * SDL 会按「创建窗口时的宽高」自行请求方向（h > w 时请求竖屏），从而覆盖 manifest 里的
-     * screenOrientation；与 SDL3 的 GameActivity 一样，这里固定传横屏 hint。
+     * screenOrientation，这里固定传横屏 hint。
      */
     override fun setOrientationBis(w: Int, h: Int, resizable: Boolean, hint: String?) {
         super.setOrientationBis(w, h, resizable, "LandscapeLeft LandscapeRight")
@@ -289,7 +283,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
     }
 
     /**
-     * 把 RAL 的虚拟按键层挂到 SDL 自己的视图树上（与 SDL3 的 GameActivity 同一套管理器）。
+     * 把 RAL 的虚拟按键层挂到 SDL 自己的视图树上。
      * SDLActivity 已把 SDLSurface 放进 mLayout，这里再把 ControlLayout + 悬浮球叠上去。
      */
     private fun initializeVirtualControls() {
@@ -309,7 +303,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
     }
 
 
-    /** 返回键：切换悬浮球可见性（与 SDL3 路径一致），不退出游戏 */
+    /** 返回键：切换悬浮球可见性，不退出游戏 */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_DOWN) {

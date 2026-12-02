@@ -75,15 +75,6 @@ internal class LogExportHelper(
             listOf(TouchInputDiagnostics.FILE_NAME, "${TouchInputDiagnostics.FILE_NAME}.previous")
                 .mapTo(diagnostics) { File(directory, it) }
         }
-        runCatching {
-            patchManagerProvider()?.installedPatches?.firstOrNull {
-                it.manifest.id == "com.app.ralaunch.tmodloader.touch"
-            }?.let { patch ->
-                listOf("touch-input.log", "touch-input.log.previous").mapTo(diagnostics) {
-                    patch.patchPath.resolve(it).toFile()
-                }
-            }
-        }
         return (getLogFiles() + diagnostics.filter { it.isFile }).distinctBy { it.absolutePath }
     }
 
@@ -212,7 +203,6 @@ internal class LogExportHelper(
         writer.appendDiagnosticSection(buildGameRepositoryInfo())
         writer.appendDiagnosticSection(buildPatchManagementInfo())
         writeAndroidTouchDiagnostics(writer)
-        writeTouchDiagnostics(writer)
 
         files.forEachIndexed { index, file ->
             val banner = "=============== ${file.name} ==============="
@@ -251,25 +241,6 @@ internal class LogExportHelper(
             } catch (e: Exception) {
                 writer.appendLine("Android Touch Diagnostics ($name): ${e.message}")
             }
-        }
-    }
-
-    private fun writeTouchDiagnostics(writer: Writer) {
-        try {
-            val patch = patchManagerProvider()?.installedPatches?.firstOrNull {
-                it.manifest.id == "com.app.ralaunch.tmodloader.touch"
-            } ?: return
-            listOf("touch-input.log.previous", "touch-input.log").forEach { name ->
-                val file = patch.patchPath.resolve(name).toFile()
-                if (file.isFile) {
-                    writer.appendLine("=============== Touch Input Diagnostics: $name ===============")
-                    file.bufferedReader().use { it.copyTo(writer) }
-                    writer.appendLine()
-                }
-            }
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Failed to export touch input diagnostics", e)
-            writer.appendLine("Touch Input Diagnostics: ${e.message}")
         }
     }
 

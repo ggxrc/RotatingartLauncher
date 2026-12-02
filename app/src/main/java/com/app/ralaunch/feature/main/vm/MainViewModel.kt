@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.main.vm
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.lifecycle.ViewModel
@@ -13,6 +14,7 @@ import com.app.ralaunch.core.di.contract.ISettingsRepositoryServiceV2
 import com.app.ralaunch.core.navigation.NavDestination
 import com.app.ralaunch.core.navigation.NavigationEvent
 import com.app.ralaunch.core.model.GameItem
+import com.app.ralaunch.core.model.GameEngine
 import com.app.ralaunch.core.model.applyFromUiModel
 import com.app.ralaunch.core.model.toUiModels
 import com.app.ralaunch.feature.announcement.AnnouncementRepositoryService
@@ -334,8 +336,18 @@ class MainViewModel(
         }
 
         viewModelScope.launch {
-            val success = withContext(Dispatchers.Main) {
+            val success = try {
                 gameLaunchManager.launchGame(game)
+            } catch (e: ActivityNotFoundException) {
+                val message = when (game.launchEngine) {
+                    GameEngine.LOVE -> R.string.launch_install_love
+                    else -> R.string.game_launch_failed
+                }
+                emitEffect(MainUiEffect.ShowToast(appContext.getString(message)))
+                return@launch
+            } catch (e: Exception) {
+                AppLog.e("MainViewModel", "Game launch failed", e)
+                false
             }
             if (!success) {
                 emitEffect(MainUiEffect.ShowToast(appContext.getString(R.string.game_launch_failed)))

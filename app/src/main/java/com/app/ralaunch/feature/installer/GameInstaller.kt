@@ -40,11 +40,11 @@ class GameInstaller(private val gameRepository: IGameRepositoryServiceV3) {
      * 后处理内容：删除游戏自带的 Mono dllmap 配置 [LEGACY_DLL_MAP_CONFIG]。
      * 这类配置（Terraria/FNA 系列自带）把库名映射成「带版本号」的形式，例如
      *   <dllmap dll="FNA3D" os="linux" target="libFNA3D.so.0"/>
-     * 而 APK 内所有原生库都是「去版本化」命名（libFNA3D.so / libSDL3.so / libSDL2.so），
+     * 而 APK 内所有原生库都是「去版本化」命名（libFNA3D.so / libSDL2.so），
      * 于是 Mono 按配置里的名字 dlopen 必然失败：
      *   dlopen failed: library "libFNA3D.so.0" not found
      * 删掉后 Mono 走默认探测（"FNA3D" → "libFNA3D.so"），
-     * 由 GameLauncher 预载的 SDL2/SDL3 版变体通过 SONAME 命中。
+     * 由 GameLauncher 预载 SDL2 版依赖，通过 SONAME 命中。
      * .NET(CoreCLR) 不读取 dllmap，因此该步骤只影响 Mono 路径，删掉对 CoreCLR 无害。
      */
     private class CleanupCallback(
@@ -83,6 +83,10 @@ class GameInstaller(private val gameRepository: IGameRepositoryServiceV3) {
     ) {
         val gameFile = File(gameFilePath)
         val modLoaderFile = modLoaderFilePath?.let { File(it) }
+        if (modLoaderFile != null && gameFile.extension.lowercase() in setOf("love", "pck")) {
+            callback.onError(RaLaunchApp.getInstance().getString(R.string.import_desktop_mod_loader))
+            return
+        }
         
         // 选择合适的插件
         val plugin = if (modLoaderFile != null) {

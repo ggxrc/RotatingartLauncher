@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.app.ralaunch.core.model.GameEngine
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -168,82 +169,84 @@ fun GameInfoEditSubScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = stringResource(R.string.main_renderer_optional),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
+            if (game.launchEngine == GameEngine.MANAGED) {
+                Text(
+                    text = stringResource(R.string.main_renderer_optional),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
 
-            OutlinedTextField(
-                value = rendererDisplayName.ifEmpty {
-                    stringResource(R.string.renderer_follow_global_settings)
-                },
-                onValueChange = {},
-                label = { Text(stringResource(R.string.main_renderer_override)) },
-                readOnly = true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+                OutlinedTextField(
+                    value = rendererDisplayName.ifEmpty {
+                        stringResource(R.string.renderer_follow_global_settings)
+                    },
+                    onValueChange = {},
+                    label = { Text(stringResource(R.string.main_renderer_override)) },
+                    readOnly = true,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { editedRendererOverride = null },
-                    modifier = Modifier.weight(1f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(stringResource(R.string.renderer_follow_global))
+                    OutlinedButton(
+                        onClick = { editedRendererOverride = null },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.renderer_follow_global))
+                    }
+
+                    Button(
+                        onClick = { showRendererDialog = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.renderer_select))
+                    }
                 }
 
-                Button(
-                    onClick = { showRendererDialog = true },
-                    modifier = Modifier.weight(1f)
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = stringResource(R.string.main_dotnet_runtime_optional),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                OutlinedTextField(
+                    value = dotNetRuntimeDisplayName,
+                    onValueChange = {},
+                    label = { Text(stringResource(R.string.main_dotnet_runtime_override)) },
+                    readOnly = true,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    text = "${stringResource(R.string.runtime_current_version)}: ${effectiveDotNetRuntimeVersion ?: stringResource(R.string.runtime_not_installed)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalContentColor.current.copy(alpha = 0.7f)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(stringResource(R.string.renderer_select))
-                }
-            }
+                    OutlinedButton(
+                        onClick = { editedDotNetRuntimeVersionOverride = null },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.runtime_follow_global))
+                    }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = stringResource(R.string.main_dotnet_runtime_optional),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            OutlinedTextField(
-                value = dotNetRuntimeDisplayName,
-                onValueChange = {},
-                label = { Text(stringResource(R.string.main_dotnet_runtime_override)) },
-                readOnly = true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Text(
-                text = "${stringResource(R.string.runtime_current_version)}: ${effectiveDotNetRuntimeVersion ?: stringResource(R.string.runtime_not_installed)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = LocalContentColor.current.copy(alpha = 0.7f)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = { editedDotNetRuntimeVersionOverride = null },
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.runtime_follow_global))
-                }
-
-                Button(
-                    onClick = { showDotNetRuntimeDialog = true },
-                    enabled = dotNetRuntimeOptions.isNotEmpty(),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.runtime_select_version))
+                    Button(
+                        onClick = { showDotNetRuntimeDialog = true },
+                        enabled = dotNetRuntimeOptions.isNotEmpty(),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(stringResource(R.string.runtime_select_version))
+                    }
                 }
             }
 

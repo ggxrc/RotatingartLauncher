@@ -58,7 +58,7 @@ class TouchInputDiagnostics(
         record("session-start backend=$backend pid=${android.os.Process.myPid()} " +
             "app=${context.packageManager.getPackageInfo(context.packageName, 0).versionName} " +
             "device=${Build.MANUFACTURER}/${Build.MODEL} Android=${Build.VERSION.RELEASE} SDK=${Build.VERSION.SDK_INT} " +
-            "touchMode=${current.touchInputMode} touchForwarding=always legacyTouchEvents=${current.touchEventEnabled} " +
+            "touchForwarding=always legacyTouchEvents=${current.touchEventEnabled} " +
             "multitouch=${current.touchMultitouchEnabled} density=${owner.resources.displayMetrics.density} " +
             "uptime=${SystemClock.uptimeMillis()}")
         InputDevice.getDeviceIds().forEach { id ->

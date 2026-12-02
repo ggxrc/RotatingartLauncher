@@ -17,7 +17,7 @@ enum class InstallerFileType(
 ) {
     GAME(
         routeValue = "game",
-        allowedExtensions = listOf(".sh", ".zip")
+        allowedExtensions = listOf(".sh", ".zip", ".love", ".pck")
     ),
     MOD_LOADER(
         routeValue = "modloader",

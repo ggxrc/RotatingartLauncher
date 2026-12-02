@@ -194,17 +194,11 @@
     <string name="renderer_native_desc">Нативная аппаратная акселерация, лучшая производительность. Но функциональность ограничена, некоторые игры могут иметь проблемы совместимости</string>
     <string name="renderer_gl4es">GL4ES</string>
     <string name="renderer_gl4es_desc">Слой перевода OpenGL, сильная совместимость. Перевод имеет небольшие накладные расходы на производительность</string>
-    <string name="renderer_gl4es_angle">GL4ES + ANGLE</string>
-    <string name="renderer_gl4es_angle_desc">Перевод на Vulkan бэкенд, лучший баланс совместимости и производительности (рекомендуется)</string>
-    <string name="renderer_angle">ANGLE (Vulkan)</string>
-    <string name="renderer_angle_desc">OpenGL ES over Vulkan (официальный от Google, требуется Android 7.0+)</string>
     
     <string name="renderer_opengl">OpenGL (gl4es+)</string>
     <string name="renderer_opengl_desc">Через слой перевода gl4es+</string>
     <string name="renderer_opengles3">OpenGL ES 3 (Native)</string>
     <string name="renderer_opengles3_desc">Использовать нативный OpenGL ES 3</string>
-    <string name="renderer_vulkan">Vulkan (экспериментальный)</string>
-    <string name="renderer_vulkan_desc">Использовать Vulkan API</string>
     <string name="renderer_changed">Рендерер изменен</string>
 
     <!-- Developer Settings -->
@@ -1391,8 +1385,6 @@
     <string name="settings_game_fps_limit_subtitle">Ограничьте максимальный игровой FPS для экономии энергии.</string>
     <string name="renderer_mobileglues">Мобильный клей 1.3.4</string>
     <string name="renderer_mobileglues_desc">OpenGL 4.6 переведен в OpenGL ES 3.2 (современный уровень перевода)</string>
-    <string name="renderer_zink">Цинк (Меса Вулкан)</string>
-    <string name="renderer_zink_desc">Рабочий стол OpenGL поверх Vulkan (Mesa Zink + Turnip)</string>
     <string name="patch_status_changed_message">%1$s – %2$s: %3$s</string>
     <string name="import_storage_init_failed">Не удалось инициализировать игровое хранилище.</string>
     <string name="gog_game_id">Идентификатор: %1$d</string>
@@ -1755,7 +1747,7 @@
     <string name="import_guide_step4_item3">Подтвердите, что приведенный выше результат обнаружения верен</string>
     <string name="import_guide_step4_item4">Нажмите «Начать импорт» и дождитесь завершения установки.</string>
     <string name="import_guide_step4_item5">Вернитесь к списку игр, чтобы запустить игру.</string>
-    <string name="import_game_file_subtitle_hint">Выберите установочный пакет .sh или .zip.</string>
+    <string name="import_game_file_subtitle_hint">Выберите .sh, .zip, .pck (Godot), игру LÖVE (.love).</string>
     <string name="import_modloader_subtitle_hint">tModLoader/SMAPI (необязательно)</string>
     <string name="import_optional_badge">Необязательный</string>
     <string name="import_in_progress_percent">Импорт... %1$d%%</string>

@@ -2,7 +2,6 @@ package com.app.ralaunch.feature.patch.data
 
 import android.content.Context
 import com.app.ralaunch.core.logging.AppLog
-import com.app.ralaunch.core.model.TouchInputMode
 import com.app.ralaunch.core.extractor.BasicSevenZipExtractor
 import com.app.ralaunch.core.extractor.ExtractorCollection
 import com.app.ralaunch.core.common.util.FileUtils
@@ -115,7 +114,7 @@ class PatchManager @JvmOverloads constructor(
                         .map { Patch.fromPatchPath(it) }
                         .filter { it != null }
                         .map { it!! }
-                        .filter { it.manifest.id != RETIRED_HOST_AND_PLAY_PATCH_ID }
+                        .filter { it.manifest.id !in RETIRED_PATCH_IDS }
                         .collect(Collectors.toCollection(::ArrayList))
                 }
             } catch (e: IOException) {
@@ -152,8 +151,8 @@ class PatchManager @JvmOverloads constructor(
             return false
         }
 
-        if (manifest.id == RETIRED_HOST_AND_PLAY_PATCH_ID) {
-            AppLog.w(TAG, "Host & Play 补丁已移除，请使用 MobileServer 模组开房")
+        if (manifest.id in RETIRED_PATCH_IDS) {
+            AppLog.w(TAG, "补丁已移除，无法安装: ${manifest.id}")
             return false
         }
 
@@ -235,16 +234,18 @@ class PatchManager @JvmOverloads constructor(
     //region Legacy Cleanup
 
     internal fun cleanRetiredPatches() {
-        val patchPath = patchStoragePath.resolve(RETIRED_HOST_AND_PLAY_PATCH_ID)
-        if (Files.exists(patchPath) &&
-            !FileUtils.deleteDirectoryRecursivelyWithinRoot(patchPath, patchStoragePath)
-        ) {
-            AppLog.w(TAG, "旧 Host & Play 补丁清理失败，已禁止加载: $patchPath")
+        for (patchId in RETIRED_PATCH_IDS) {
+            val patchPath = patchStoragePath.resolve(patchId)
+            if (Files.exists(patchPath) &&
+                !FileUtils.deleteDirectoryRecursivelyWithinRoot(patchPath, patchStoragePath)
+            ) {
+                AppLog.w(TAG, "旧补丁清理失败，已禁止加载: $patchPath")
+            }
         }
 
         var configChanged = false
         for (patchIds in config.enabledPatches.values + config.disabledPatches.values) {
-            if (patchIds.removeAll { it == RETIRED_HOST_AND_PLAY_PATCH_ID }) {
+            if (patchIds.removeAll(RETIRED_PATCH_IDS)) {
                 configChanged = true
             }
         }
@@ -271,7 +272,10 @@ class PatchManager @JvmOverloads constructor(
         private const val TAG = "PatchManager"
         private const val IS_DEFAULT_PATCH_STORAGE_DIR_EXTERNAL = true
         private const val PATCH_STORAGE_DIR = "patches"
-        private const val RETIRED_HOST_AND_PLAY_PATCH_ID = "com.app.ralaunch.tmodloader.hostandplaypatch"
+        private val RETIRED_PATCH_IDS = setOf(
+            "com.app.ralaunch.tmodloader.hostandplaypatch",
+            "com.app.ralaunch.tmodloader.touch"
+        )
 
         private val LEGACY_SHARED_DLLS = arrayOf(
             "0Harmony.dll",
@@ -364,11 +368,7 @@ class PatchManager @JvmOverloads constructor(
          * Construct the environment variable string for startup hooks from a list of patches.
          */
         @JvmStatic
-        @JvmOverloads
-        fun constructStartupHooksEnvVar(
-            patches: List<Patch>,
-            touchInputMode: TouchInputMode = TouchInputMode.MOD
-        ): String {
+        fun constructStartupHooksEnvVar(patches: List<Patch>): String {
             AppLog.d(TAG, "constructStartupHooksEnvVar: Input patches count = ${patches.size}")
             patches.forEachIndexed { index, p ->
                 AppLog.d(TAG, "  [$index] id=${p.manifest.id}, path=${p.getEntryAssemblyAbsolutePath()}")
@@ -376,11 +376,7 @@ class PatchManager @JvmOverloads constructor(
 
             val seenPatchIds = linkedSetOf<String>()
             val result = patches
-                .filterNot { it.manifest.id == RETIRED_HOST_AND_PLAY_PATCH_ID }
-                .filterNot {
-                    touchInputMode == TouchInputMode.SDL &&
-                        it.manifest.id == "com.app.ralaunch.tmodloader.touch"
-                }
+                .filterNot { it.manifest.id in RETIRED_PATCH_IDS }
                 .filter { p ->
                     val isNew = seenPatchIds.add(p.manifest.id)
                     if (!isNew) {

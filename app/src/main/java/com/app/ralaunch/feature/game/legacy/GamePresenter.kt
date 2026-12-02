@@ -8,7 +8,7 @@ import com.app.ralaunch.feature.patch.data.PatchManager
 import com.app.ralaunch.core.di.contract.IGameRepositoryServiceV3
 import org.koin.java.KoinJavaComponent
 import com.app.ralaunch.core.logging.AppLog
-import com.app.ralaunch.feature.game.ui.legacy.GameActivity
+import com.app.ralaunch.feature.game.ui.sdl2.GameActivitySdl2
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
@@ -48,8 +48,8 @@ class GamePresenter : GameContract.Presenter {
 
         return try {
             val intent = view.getActivityIntent()
-            val gameStorageId = normalizeOptional(intent.getStringExtra(GameActivity.EXTRA_GAME_STORAGE_ID))
-            val gameExePath = normalizeOptional(intent.getStringExtra(GameActivity.EXTRA_GAME_EXE_PATH))
+            val gameStorageId = normalizeOptional(intent.getStringExtra(GameActivitySdl2.EXTRA_GAME_STORAGE_ID))
+            val gameExePath = normalizeOptional(intent.getStringExtra(GameActivitySdl2.EXTRA_GAME_EXE_PATH))
 
             when {
                 gameStorageId != null && gameExePath != null -> {
@@ -59,9 +59,9 @@ class GamePresenter : GameContract.Presenter {
                 }
                 gameStorageId != null -> launchFromStorageId(view, gameStorageId)
                 gameExePath != null -> {
-                    val gameArgs = intent.getStringArrayExtra(GameActivity.EXTRA_GAME_ARGS) ?: emptyArray()
-                    val gameId = normalizeOptional(intent.getStringExtra(GameActivity.EXTRA_GAME_ID))
-                    val rendererOverride = normalizeOptional(intent.getStringExtra(GameActivity.EXTRA_GAME_RENDERER_OVERRIDE))
+                    val gameArgs = intent.getStringArrayExtra(GameActivitySdl2.EXTRA_GAME_ARGS) ?: emptyArray()
+                    val gameId = normalizeOptional(intent.getStringExtra(GameActivitySdl2.EXTRA_GAME_ID))
+                    val rendererOverride = normalizeOptional(intent.getStringExtra(GameActivitySdl2.EXTRA_GAME_RENDERER_OVERRIDE))
                     val gameEnvVars = parseGameEnvVars(intent)
                     launchFromDirectParams(
                         view = view,
@@ -214,9 +214,9 @@ class GamePresenter : GameContract.Presenter {
     @Suppress("UNCHECKED_CAST", "DEPRECATION")
     private fun parseGameEnvVars(intent: android.content.Intent): Map<String, String?> {
         val rawMap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            intent.getSerializableExtra(GameActivity.EXTRA_GAME_ENV_VARS, HashMap::class.java)
+            intent.getSerializableExtra(GameActivitySdl2.EXTRA_GAME_ENV_VARS, HashMap::class.java)
         } else {
-            intent.getSerializableExtra(GameActivity.EXTRA_GAME_ENV_VARS)
+            intent.getSerializableExtra(GameActivitySdl2.EXTRA_GAME_ENV_VARS)
         } as? Map<*, *> ?: return emptyMap()
 
         val normalized = linkedMapOf<String, String?>()

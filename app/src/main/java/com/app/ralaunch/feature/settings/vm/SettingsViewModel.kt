@@ -8,12 +8,10 @@ import com.app.ralaunch.core.logging.LogEntry
 import com.app.ralaunch.feature.settings.model.LogViewerState
 import com.app.ralaunch.core.platform.runtime.RendererRegistry
 import com.app.ralaunch.core.platform.runtime.RuntimeSpec
-import com.app.ralaunch.core.platform.runtime.SdlVersion
 import com.app.ralaunch.core.model.BackgroundType
 import com.app.ralaunch.core.model.FpsLimit
 import com.app.ralaunch.core.model.QualityLevel
 import com.app.ralaunch.core.model.ThemeMode
-import com.app.ralaunch.core.model.TouchInputMode
 import com.app.ralaunch.core.di.contract.ISettingsRepositoryServiceV2
 import com.app.ralaunch.core.common.util.getAppString
 import com.app.ralaunch.R
@@ -50,7 +48,6 @@ data class SettingsUiState(
 
     // 控制设置
     val touchMultitouchEnabled: Boolean = true,
-    val touchInputMode: TouchInputMode = TouchInputMode.MOD,
     val mouseRightStickEnabled: Boolean = false,
     val vibrationEnabled: Boolean = true,
     val vibrationStrength: Float = 0.5f,
@@ -68,8 +65,6 @@ data class SettingsUiState(
     val installedMonoRuntimeVersions: List<String> = emptyList(),
     val monoLlvmEnabled: Boolean = false,
     val monoVerboseLoggingEnabled: Boolean = false,
-    /** 选中的 SDL 版本（"sdl3"/"sdl2"），见 [SdlVersion] */
-    val selectedSdlVersion: String = SdlVersion.SDL2,
 
     // 启动器设置
     val multiplayerEnabled: Boolean = false,
@@ -116,7 +111,6 @@ sealed class SettingsEvent {
 
     // 控制
     data class SetTouchMultitouch(val enabled: Boolean) : SettingsEvent()
-    data class SetTouchInputMode(val mode: TouchInputMode) : SettingsEvent()
     data class SetVibrationEnabled(val enabled: Boolean) : SettingsEvent()
     data class SetVibrationStrength(val strength: Float) : SettingsEvent()
     data class SetVirtualControllerAsFirst(val enabled: Boolean) : SettingsEvent()
@@ -130,7 +124,6 @@ sealed class SettingsEvent {
     data class SetRuntimeSpec(val spec: String) : SettingsEvent()
     data class SetMonoLlvmEnabled(val enabled: Boolean) : SettingsEvent()
     data class SetMonoVerboseLoggingEnabled(val enabled: Boolean) : SettingsEvent()
-    data class SetSdlVersion(val version: String) : SettingsEvent()
 
     // 启动器
     data class SetMultiplayerEnabled(val enabled: Boolean) : SettingsEvent()
@@ -259,7 +252,6 @@ class SettingsViewModel(
 
             // 控制
             is SettingsEvent.SetTouchMultitouch -> setTouchMultitouch(event.enabled)
-            is SettingsEvent.SetTouchInputMode -> setTouchInputMode(event.mode)
             is SettingsEvent.SetVibrationEnabled -> setVibrationEnabled(event.enabled)
             is SettingsEvent.SetVibrationStrength -> setVibrationStrength(event.strength)
             is SettingsEvent.SetVirtualControllerAsFirst -> setVirtualControllerAsFirst(event.enabled)
@@ -273,7 +265,6 @@ class SettingsViewModel(
             is SettingsEvent.SetRuntimeSpec -> setRuntimeSpec(event.spec)
             is SettingsEvent.SetMonoLlvmEnabled -> setMonoLlvmEnabled(event.enabled)
             is SettingsEvent.SetMonoVerboseLoggingEnabled -> setMonoVerboseLoggingEnabled(event.enabled)
-            is SettingsEvent.SetSdlVersion -> setSdlVersion(event.version)
 
             // 启动器
             is SettingsEvent.SetMultiplayerEnabled -> setMultiplayerEnabled(event.enabled)
@@ -324,7 +315,6 @@ class SettingsViewModel(
                     language = settings.language,
                     // 控制
                     touchMultitouchEnabled = settings.touchMultitouchEnabled,
-                    touchInputMode = TouchInputMode.fromValue(settings.touchInputMode),
                     vibrationEnabled = settings.vibrationEnabled,
                     vibrationStrength = settings.virtualControllerVibrationIntensity,
                     virtualControllerAsFirst = settings.virtualControllerAsFirst,
@@ -346,7 +336,6 @@ class SettingsViewModel(
                     installedMonoRuntimeVersions = installedMonoRuntimeVersions,
                     monoLlvmEnabled = settings.monoLlvmEnabled,
                     monoVerboseLoggingEnabled = settings.monoVerboseLoggingEnabled,
-                    selectedSdlVersion = SdlVersion.normalize(settings.selectedSdlVersion),
                     // 启动器
                     multiplayerEnabled = settings.multiplayerEnabled,
                     multiplayerDisclaimerAccepted = settings.multiplayerDisclaimerAccepted,
@@ -457,13 +446,6 @@ class SettingsViewModel(
 
     // ==================== 控制设置 ====================
 
-    private fun setTouchInputMode(mode: TouchInputMode) {
-        viewModelScope.launch {
-            settingsRepository.update { touchInputMode = mode.value }
-            _uiState.update { it.copy(touchInputMode = mode) }
-        }
-    }
-
     private fun setTouchMultitouch(enabled: Boolean) {
         viewModelScope.launch {
             settingsRepository.update { touchMultitouchEnabled = enabled }
@@ -556,22 +538,6 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.update { monoVerboseLoggingEnabled = enabled }
             _uiState.update { it.copy(monoVerboseLoggingEnabled = enabled) }
-        }
-    }
-
-    /**
-     * 切换 SDL 版本（SDL3 / SDL2）。
-     *
-     * 该选择决定游戏启动链走哪套 Activity：
-     *  - SDL3：GameActivity（继承 SDLActivity，Android 视频后端）
-     *  - SDL2：GameActivitySdl2（org.libsdl.app2，Android 视频后端）
-     */
-    private fun setSdlVersion(version: String) {
-        val normalized = SdlVersion.normalize(version)
-        viewModelScope.launch {
-            settingsRepository.update { selectedSdlVersion = normalized }
-            _uiState.update { it.copy(selectedSdlVersion = normalized) }
-            sendEffect(SettingsEffect.ShowToast(SdlVersion.displayName(normalized)))
         }
     }
 

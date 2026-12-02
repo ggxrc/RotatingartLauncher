@@ -1,22 +1,6 @@
 package com.app.ralaunch.core.platform.runtime
 
-/**
- * SDL2 路径的运行环境变量（Android 视频后端）
- *
- * SDL2 与 SDL3 各自带一套 Java 胶水层，本工程把它们放在不同包名下互不冲突：
- *  - SDL3：org.libsdl.app.SDLActivity
- *  - SDL2：org.libsdl.app2.SDLActivity（官方胶水层，包名整体 +2）
- * 因此 SDL2 走的是 SDL 官方的 Android 视频后端 + 系统 EGL/GLES（厂商 GPU 加速），
- * 不再需要旧的内嵌合成器与软件光栅 Mesa。
- *
- * 这里只做两件事：
- *  1) 让 FNA3D 走 OpenGL/GLES3（SDL_GPU 分支需要 SDL3，SDL2 下不可用）；
- *  2) 清掉可能残留的 Vulkan / SDL_GPU / Mesa / Wayland 相关变量，
- *     避免 SDL2 误用改名后的 Mesa 库或不存在的视频后端。
- *
- * 这些变量需在渲染器配置之后应用（见 [RendererEnvironmentConfigurator]），
- * 否则会被「Vulkan」档位的配置覆盖。
- */
+/** SDL2 Android defaults, applied before game-specific renderer setup. */
 object Sdl2Environment {
 
     const val TAG = "Sdl2Environment"
@@ -43,6 +27,7 @@ object Sdl2Environment {
 
         // FNA3D：SDL2 下只能用 OpenGL 驱动；Android/EGL 只提供 GLES，因此强制 ES3 上下文
         envVars["FNA3D_FORCE_DRIVER"] = "OpenGL"
+        envVars["SDL_RENDER_DRIVER"] = "opengles2"
         envVars["FNA3D_OPENGL_FORCE_ES3"] = "1"
         envVars["FNA3D_MOJOSHADER_PROFILE"] = "glsles3"
 

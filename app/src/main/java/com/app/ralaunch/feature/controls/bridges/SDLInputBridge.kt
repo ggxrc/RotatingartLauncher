@@ -6,11 +6,8 @@ import com.app.ralaunch.core.logging.AppLog
 import android.view.KeyEvent
 import android.view.MotionEvent
 import com.app.ralaunch.feature.controls.ControlData
-import org.libsdl.app.SDLControllerManager
-import com.app.ralaunch.core.common.SettingsAccess
-import com.app.ralaunch.core.platform.runtime.SdlVersion
-import org.libsdl.app.VirtualXboxController
-import org.libsdl.app.SDLActivity as SDL3Activity
+import org.libsdl.app2.SDLControllerManager
+import org.libsdl.app2.VirtualXboxController
 import org.libsdl.app2.SDLActivity as SDL2Activity
 
 /**
@@ -20,23 +17,13 @@ import org.libsdl.app2.SDLActivity as SDL2Activity
  * 注意：游戏使用触屏控制，鼠标按键通过虚拟触屏点实现
  */
 class SDLInputBridge : ControlInputBridge {
-    // ==================== SDL 版本适配 ====================
-    // SDL3 与 SDL2 各自带一套 Java 胶水层（org.libsdl.app / org.libsdl.app2），
-    // 两边的 native 方法名与能力不同：SDL3 是 RAL 在 fork 里加的 onNativeMouseDirect/
-    // nativeGetMouseStateX/Y，SDL2 官方层只有 onNativeMouse。这里按当前设置分发。
-    private val useSdl2: Boolean
-        get() = runCatching {
-            SdlVersion.isSdl2(SettingsAccess.runtimeSdlVersion)
-        }.getOrDefault(false)
-
     // SDL2 没有 nativeGetMouseStateX/Y，自己记最近一次鼠标位置
     @Volatile private var lastMouseX: Float = 0f
     @Volatile private var lastMouseY: Float = 0f
     @Volatile private var virtualPadWarned = false
 
     // SDL2 的 onNativeMouse(state, action, x, y, relative) 第一个参数是**按键状态掩码**
-    // （SDL_androidmouse.c: TranslateButton(changes) 依赖「变化位」），而 SDL3 的
-    // onNativeMouseDirect 传的是单个按钮。虚拟按键是逐个按下的，所以这里必须自己维护掩码，
+    // SDL_androidmouse.c 根据变化位更新按钮，虚拟按键需要维护完整掩码，
     // 否则右键(2)/中键(4) 会被当成「未变化」而失效。
     @Volatile private var sdl2MouseButtonState: Int = 0
 
@@ -44,19 +31,18 @@ class SDLInputBridge : ControlInputBridge {
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
     private fun onNativeMouseCompat(button: Int, action: Int, x: Float, y: Float, relative: Boolean) {
-        lastMouseX = x
-        lastMouseY = y
+        // SCROLL carries wheel deltas, not cursor coordinates.
+        if (action != MotionEvent.ACTION_SCROLL) {
+            lastMouseX = x
+            lastMouseY = y
+        }
         runCatching {
-            if (useSdl2) {
-                when (action) {
-                    MotionEvent.ACTION_DOWN -> sdl2MouseButtonState = sdl2MouseButtonState or button
-                    MotionEvent.ACTION_UP -> sdl2MouseButtonState = sdl2MouseButtonState and button.inv()
-                    else -> { /* MOVE / SCROLL：沿用当前掩码 */ }
-                }
-                SDL2Activity.onNativeMouse(sdl2MouseButtonState, action, x, y, relative)
-            } else {
-                SDL3Activity.onNativeMouseDirect(button, action, x, y, relative)
+            when (action) {
+                MotionEvent.ACTION_DOWN -> sdl2MouseButtonState = sdl2MouseButtonState or button
+                MotionEvent.ACTION_UP -> sdl2MouseButtonState = sdl2MouseButtonState and button.inv()
+                else -> { /* MOVE / SCROLL：沿用当前掩码 */ }
             }
+            SDL2Activity.onNativeMouse(sdl2MouseButtonState, action, x, y, relative)
         }.onFailure { AppLog.w(TAG, "onNativeMouse(Direct) 调用失败: ${it.message}") }
     }
 
@@ -67,39 +53,8 @@ class SDLInputBridge : ControlInputBridge {
         }
     }
 
-    /**
-     * 虚拟手柄适配器：SDL3 与 SDL2 两套胶水层各有一份同名实现（org.libsdl.app /
-     * org.libsdl.app2，按钮与轴编号一致），这里只抹平「取实例」的类型差异。
-     */
-    private interface VirtualPad {
-        fun setLeftStick(x: Float, y: Float)
-        fun setRightStick(x: Float, y: Float)
-        fun setAxis(axis: Int, value: Float)
-        fun setButton(button: Int, pressed: Boolean)
-    }
-
-    private val virtualPad: VirtualPad? by lazy {
-        runCatching {
-            if (useSdl2) {
-                org.libsdl.app2.SDLControllerManager.getVirtualController()?.let { c ->
-                    object : VirtualPad {
-                        override fun setLeftStick(x: Float, y: Float) = c.setLeftStick(x, y)
-                        override fun setRightStick(x: Float, y: Float) = c.setRightStick(x, y)
-                        override fun setAxis(axis: Int, value: Float) = c.setAxis(axis, value)
-                        override fun setButton(button: Int, pressed: Boolean) = c.setButton(button, pressed)
-                    }
-                }
-            } else {
-                SDLControllerManager.getVirtualController()?.let { c ->
-                    object : VirtualPad {
-                        override fun setLeftStick(x: Float, y: Float) = c.setLeftStick(x, y)
-                        override fun setRightStick(x: Float, y: Float) = c.setRightStick(x, y)
-                        override fun setAxis(axis: Int, value: Float) = c.setAxis(axis, value)
-                        override fun setButton(button: Int, pressed: Boolean) = c.setButton(button, pressed)
-                    }
-                }
-            }
-        }.getOrNull()
+    private val virtualPad by lazy {
+        runCatching { SDLControllerManager.getVirtualController() }.getOrNull()
     }
 
     /**
@@ -247,10 +202,10 @@ class SDLInputBridge : ControlInputBridge {
                 try {
                     // 调用SDLActivity的静态native方法
                     if (finalIsDown) {
-                        if (useSdl2) SDL2Activity.onNativeKeyDown(finalKeycode) else SDL3Activity.onNativeKeyDown(finalKeycode)
+                        SDL2Activity.onNativeKeyDown(finalKeycode)
                         //                        AppLog.d(TAG, "SDLActivity.onNativeKeyDown(" + finalKeycode + ") called successfully");
                     } else {
-                        if (useSdl2) SDL2Activity.onNativeKeyUp(finalKeycode) else SDL3Activity.onNativeKeyUp(finalKeycode)
+                        SDL2Activity.onNativeKeyUp(finalKeycode)
                         //                        AppLog.d(TAG, "SDLActivity.onNativeKeyUp(" + finalKeycode + ") called successfully");
                     }
                 } catch (e: Throwable) {
@@ -268,13 +223,11 @@ class SDLInputBridge : ControlInputBridge {
     }
 
     fun sdlNativeGetMouseStateX(): Int {
-        if (useSdl2) return lastMouseX.toInt()
-        return SDL3Activity.nativeGetMouseStateX()
+        return lastMouseX.toInt()
     }
 
     fun sdlNativeGetMouseStateY(): Int {
-        if (useSdl2) return lastMouseY.toInt()
-        return SDL3Activity.nativeGetMouseStateY()
+        return lastMouseY.toInt()
     }
 
     override fun sendMouseButton(button: ControlData.KeyCode, isDown: Boolean) {
@@ -324,13 +277,10 @@ class SDLInputBridge : ControlInputBridge {
     }
 
     override fun sendMouseWheel(scrollY: Float) {
-        try {
-            // 调用native方法发送鼠标滚轮事件
-            nativeSendMouseWheelSDL(scrollY)
-            //            AppLog.d(TAG, "Sending mouse wheel: scrollY=" + scrollY);
-        } catch (e: Exception) {
-            AppLog.e(TAG, "Error sending mouse wheel", e)
-        }
+        if (!scrollY.isFinite() || scrollY == 0f) return
+        // Use the selected SDL backend's wheel processing, including fractional
+        // accumulation and the integer deltas required by SDL2.
+        onNativeMouseCompat(0, MotionEvent.ACTION_SCROLL, 0f, scrollY, false)
     }
 
     override fun sendXboxLeftStick(x: Float, y: Float) {
@@ -405,20 +355,15 @@ class SDLInputBridge : ControlInputBridge {
 
     override fun startTextInput() {
         try {
-            if (useSdl2) {
-                // RAL: SDL2 路径没有 native 的 startTextInput（那份 JNI 走的是 SDL3），
-                // 直接调 SDL2 胶水层：showTextInput 会让 DummyEdit 拿到焦点并弹出输入法，
-                // 按键事件再经 handleKeyEvent 转发给 native（Terraria 1.3 是轮询 KeyboardState 的）。
-                // 同一个「键盘」键再按一次收起（控制包的按钮都没有 toggle 语义）。
-                if (SDL2Activity.isScreenKeyboardShown()) {
-                    SDL2Activity.hideSoftKeyboard()
-                    AppLog.i(TAG, "SDL2 软键盘：收起")
-                } else {
-                    SDL2Activity.showTextInput(0, 0, 1, 1)
-                    AppLog.i(TAG, "SDL2 软键盘：呼出")
-                }
+            // 直接调 SDL2 胶水层：showTextInput 会让 DummyEdit 拿到焦点并弹出输入法，
+            // 按键事件再经 handleKeyEvent 转发给 native（Terraria 1.3 是轮询 KeyboardState 的）。
+            // 同一个「键盘」键再按一次收起（控制包的按钮都没有 toggle 语义）。
+            if (SDL2Activity.isScreenKeyboardShown()) {
+                SDL2Activity.hideSoftKeyboard()
+                AppLog.i(TAG, "SDL2 软键盘：收起")
             } else {
-                nativeStartTextInput()
+                SDL2Activity.showTextInput(0, 0, 1, 1)
+                AppLog.i(TAG, "SDL2 软键盘：呼出")
             }
         } catch (e: Exception) {
             AppLog.e(TAG, "Error starting text input", e)
@@ -427,12 +372,8 @@ class SDLInputBridge : ControlInputBridge {
 
     override fun stopTextInput() {
         try {
-            if (useSdl2) {
-                SDL2Activity.hideSoftKeyboard()
-                AppLog.i(TAG, "SDL2 软键盘：收起")
-            } else {
-                nativeStopTextInput()
-            }
+            SDL2Activity.hideSoftKeyboard()
+            AppLog.i(TAG, "SDL2 软键盘：收起")
         } catch (e: Exception) {
             AppLog.e(TAG, "Error stopping text input", e)
         }
@@ -464,16 +405,6 @@ class SDLInputBridge : ControlInputBridge {
 
     companion object {
         private const val TAG = "SDLInputBridge"
-
-        // SDL 原生方法（在 sdl_input_bridge_extend.c 中实现）
-        @JvmStatic
-        private external fun nativeSendMouseWheelSDL(scrollY: Float)
-
-        @JvmStatic
-        private external fun nativeStartTextInput()
-
-        @JvmStatic
-        private external fun nativeStopTextInput()
 
 
         // 静态初始化
