@@ -24,7 +24,7 @@
 
 **Rotating Art Launcher** is an Android application that lets you run .NET-based desktop games on mobile devices.<br/>
 Supports native/original releases of FNA/XNA and Mono games, as well as mod loaders like tModLoader, SMAPI, and Everest.<br/>
-The runtime supports both **SDL2 and SDL3**, with an integrated **Mono runtime** for compatible games.
+The runtime supports **SDL2**, with an integrated **Mono runtime** for compatible games.
 
 </div>
 
@@ -62,6 +62,12 @@ The runtime supports both **SDL2 and SDL3**, with an integrated **Mono runtime**
 
 </div>
 
+The game importer also accepts these packages:
+
+- **Godot (GDScript)** imports standalone, unencrypted PCK exports from Godot 4.0–4.4. RAL includes Godot 4.4.1 for Android. Projects that use native extensions need compatible Android ARM64 libraries.
+- **LÖVE (Lua)** imports `.love` files with `main.lua` at the root. Install [LÖVE for Android](https://github.com/love2d/love/releases) to run them.
+- **Noita** imports the GOG offline installer `setup_noita_20250125-1640_(79502).exe`. Install [noitadroid](https://github.com/zhouwuqi/noitadroid/releases) and use it to complete the first-time installation and compilation.
+
 ## ✨ Features
 
 <table>
@@ -77,7 +83,6 @@ The runtime supports both **SDL2 and SDL3**, with an integrated **Mono runtime**
 
 ### 🔌 SDL Compatibility
 - **SDL2** runtime and native libraries supported
-- **SDL3** runtime and native libraries supported
 - Select the SDL version required by the game at launch
 
 </td>
@@ -88,9 +93,7 @@ The runtime supports both **SDL2 and SDL3**, with an integrated **Mono runtime**
 |:--------:|:-----------:|
 | Native OpenGL ES 3 | Fastest, direct GPU |
 | GL4ES | Best compatibility |
-| GL4ES + ANGLE | Vulkan, for Snapdragon |
 | MobileGlues | GL 4.6 → GLES 3.2 |
-| SDL3 + Vulkan | Native SDL3 Vulkan renderer |
 
 </td>
 </tr>
@@ -149,7 +152,7 @@ The runtime supports both **SDL2 and SDL3**, with an integrated **Mono runtime**
 1. Open Rotating Art Launcher
 2. Tap **"+"** to add a game (or download via GOG)
 3. Select the game executable
-4. Configure the renderer, SDL version (**SDL2** or **SDL3**), runtime (**.NET** or **Mono**), and controls; with SDL3, **Vulkan** rendering is available
+4. Configure the renderer, runtime (**.NET** or **Mono**), and controls
 5. Launch and enjoy 🎮
 
 ## 🛠️ Building from Source
@@ -271,7 +274,6 @@ Special thanks to the following open-source projects and communities
 | [GL4ES](https://github.com/ptitSeb/gl4es) | OpenGL compatibility layer |
 | [.NET Runtime](https://github.com/dotnet/runtime) | .NET runtime |
 | [FNA](https://github.com/FNA-XNA/FNA) | XNA compatibility framework |
-| [ANGLE](https://chromium.googlesource.com/angle/angle) | OpenGL ES over Vulkan |
 | [EasyTier](https://github.com/EasyTier/EasyTier) | P2P networking |
 | [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) | Launcher inspiration |
 

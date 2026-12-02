@@ -22,6 +22,7 @@ import kotlin.io.path.Path
  * @property dotNetRuntimeVersionOverride .NET 运行时版本覆盖（null 表示跟随全局设置）
  * @property gameEnvVars 游戏环境变量（null 值表示在启动前 unset 对应变量）
  * @property gameRepositoryParent 父仓库实例引用（非序列化，反序列化后需手动设置）
+ * @property launchEngine 游戏启动引擎，旧存档默认使用 Mono 或 CoreCLR。
  */
 @Serializable
 data class GameItem(
@@ -37,7 +38,8 @@ data class GameItem(
     var gameEnvVars: Map<String, String?> = emptyMap(),
 
     @Transient
-    var gameRepositoryParent: IGameRepositoryServiceV3? = null
+    var gameRepositoryParent: IGameRepositoryServiceV3? = null,
+    val launchEngine: GameEngine = GameEngine.MANAGED
 ) {
     /**
      * 游戏存储目录名称（相对于全局 games 目录）
@@ -71,8 +73,8 @@ data class GameItem(
      * 例: `/data/games/celeste_a1b2c3d4/Celeste.exe`
      */
     val gameExePathFull: String?
-        get() = storageRootPathFull?.let {
-            Path(it).resolve(gameExePathRelative).toString()
+        get() = gameExePathRelative.takeIf { it.isNotBlank() }?.let { relativePath ->
+            storageRootPathFull?.let { Path(it).resolve(relativePath).toString() }
         }
 
     /**
@@ -87,4 +89,11 @@ data class GameItem(
         get() = iconPathRelative?.let {
             storageRootPathFull?.let { base -> Path(base).resolve(it).toString() }
         }
+}
+
+@Serializable
+enum class GameEngine {
+    MANAGED, LOVE, GODOT,
+    // Kept to decode existing library records during migration.
+    NOITADROID
 }

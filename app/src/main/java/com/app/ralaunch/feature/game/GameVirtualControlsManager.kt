@@ -22,7 +22,6 @@ import com.app.ralaunch.feature.controls.textures.TextureLoader
 import com.app.ralaunch.feature.controls.ui.ControlLayout
 import com.app.ralaunch.core.common.SettingsAccess
 import com.app.ralaunch.core.logging.AppLog
-import com.app.ralaunch.core.model.TouchInputMode
 import com.app.ralaunch.feature.main.ui.background.FPSDisplayView
 import org.koin.java.KoinJavaComponent
 import androidx.compose.material3.MaterialTheme
@@ -65,8 +64,6 @@ class GameVirtualControlsManager {
      * 初始化虚拟按键与悬浮球。
      *
      * [sdlSurface] 只作为「未被子控件消费的触摸事件」的转发目标，因此这里只要求 [View]：
-     * SDL3（org.libsdl.app.SDLSurface）与 SDL2（org.libsdl.app2.SDLSurface）是两套独立的
-     * Java 胶水层，类型互不相容，用 View 才能两边共用。
      */
     fun initialize(
         activity: Activity,
@@ -83,7 +80,6 @@ class GameVirtualControlsManager {
             controlLayout = ControlLayout(activity).apply {
                 this.inputBridge = this@GameVirtualControlsManager.inputBridge
                 loadLayoutFromPackManager()
-                isControlsVisible = SettingsAccess.touchInputMode == TouchInputMode.SDL
             }
             disableClippingRecursive(controlLayout!!)
 
@@ -131,7 +127,7 @@ class GameVirtualControlsManager {
             // 设置 ViewTree owners（必须，否则 ComposeView 在 onAttachedToWindow 直接抛
             // IllegalStateException: ViewTreeLifecycleOwner not found）。
             // AppCompatActivity 自带这两个 owner；SDL 的胶水层是普通 Activity，
-            // 由 GameActivity / GameActivitySdl2 委托 ComposeViewTreeOwner 提供（见该类的说明）。
+            // 由 GameActivitySdl2 委托 ComposeViewTreeOwner 提供（见该类的说明）。
             val owner = activity
             if (owner is LifecycleOwner && owner is SavedStateRegistryOwner) {
                 setViewTreeLifecycleOwner(owner)

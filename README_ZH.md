@@ -24,7 +24,7 @@
 
 **Rotating Art Launcher** 是一款 Android 应用，让你在移动设备上运行基于 .NET 的桌面游戏。<br/>
 支持 FNA/XNA 和 Mono 游戏原版，以及 tModLoader、SMAPI、Everest 等模组加载器。<br/>
-运行时同时支持 **SDL2 和 SDL3**，并集成了适用于兼容游戏的 **Mono 运行时**。
+运行时同时支持 **SDL2**，并集成了适用于兼容游戏的 **Mono 运行时**。
 
 </div>
 
@@ -62,6 +62,12 @@
 
 </div>
 
+也可以通过「导入游戏」添加以下游戏包：
+
+- **Godot（GDScript）**：导入 Godot 4.0–4.4 导出的独立 PCK，使用 RAL 内置的 Godot 4.4.1 Android 运行时。请使用未加密的包。依赖原生扩展的项目需要匹配 Android ARM64 的扩展库。
+- **LÖVE（Lua）**：安装 [安卓版 LÖVE](https://love2d.org/)，再导入根目录带有 `main.lua` 的 `.love` 文件。
+- **Noita**：安装 [noitadroid](https://github.com/zhouwuqi/noitadroid/releases)，再导入 GOG 离线安装包 `setup_noita_20250125-1640_(79502).exe`。从 RAL 启动后，在 noitadroid 完成首次安装及编译。
+
 ## ✨ 特性一览
 
 <table>
@@ -77,8 +83,6 @@
 
 ### 🔌 SDL 兼容性
 - 支持 **SDL2** 运行时和原生库
-- 支持 **SDL3** 运行时和原生库
-- 启动时可选择游戏所需的 SDL 版本
 
 </td>
 <td width="50%" valign="top">
@@ -88,9 +92,7 @@
 |:------:|:----:|
 | Native OpenGL ES 3 | 最快，GPU 直接加速 |
 | GL4ES | 兼容性最佳 |
-| GL4ES + ANGLE | Vulkan 转译，推荐骁龙 |
 | MobileGlues | GL 4.6 → GLES 3.2 |
-| SDL3 + Vulkan | SDL3 原生 Vulkan 渲染后端 |
 
 </td>
 </tr>
@@ -149,7 +151,7 @@
 1. 打开 Rotating Art Launcher
 2. 点击 **「+」** 添加游戏（或通过 GOG 下载）
 3. 选择游戏可执行文件
-4. 配置渲染器、SDL 版本（**SDL2** 或 **SDL3**）、运行时（**.NET** 或 **Mono**）和控件布局；使用 SDL3 时可选择 **Vulkan** 渲染
+4. 配置渲染器、运行时（**.NET** 或 **Mono**）和控件布局
 5. 启动游戏 🎮
 
 ## 🛠️ 从源码构建
@@ -271,7 +273,6 @@ RotatingartLauncher/
 | [GL4ES](https://github.com/ptitSeb/gl4es) | OpenGL 兼容层 |
 | [.NET Runtime](https://github.com/dotnet/runtime) | .NET 运行时 |
 | [FNA](https://github.com/FNA-XNA/FNA) | XNA 兼容框架 |
-| [ANGLE](https://chromium.googlesource.com/angle/angle) | OpenGL ES over Vulkan |
 | [EasyTier](https://github.com/EasyTier/EasyTier) | P2P 组网 |
 | [PojavLauncher](https://github.com/PojavLauncherTeam/PojavLauncher) | 启动器灵感来源 |
 

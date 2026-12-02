@@ -19,7 +19,6 @@ import android.content.Context
 import android.os.Environment
 import java.io.File
 import com.app.ralaunch.core.common.SettingsAccess
-import com.app.ralaunch.core.model.TouchInputMode
 import org.koin.java.KoinJavaComponent
 import com.app.ralaunch.core.platform.runtime.dotnet.DotNetLauncher
 import com.app.ralaunch.core.platform.runtime.mono.MonoLauncher
@@ -29,7 +28,6 @@ import com.app.ralaunch.core.common.util.NativeMethods
 import com.app.ralaunch.core.platform.runtime.RendererEnvironmentConfigurator
 import com.app.ralaunch.feature.patch.data.Patch
 import com.app.ralaunch.feature.patch.data.PatchManager
-import org.libsdl.app.SDL
 import kotlin.io.path.Path
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
@@ -89,16 +87,11 @@ object GameLauncher {
      * 包含的库：
      * Included libraries:
      * - FMOD: 音频引擎（Celeste 等游戏需要）/ Audio engine (required by games like Celeste)
-     * - SDL3: 跨平台多媒体库 / Cross-platform multimedia library
+     * - SDL2: 跨平台多媒体库 / Cross-platform multimedia library
      * - FAudio: XAudio2 替代实现 / XAudio2 reimplementation
      * - SkiaSharp: 2D 图形库 / 2D graphics library
      */
     init {
-        // RAL: 依据「SDL 版本」设置决定加载哪套 SDL。GameLauncher 在 :game 进程内运行，
-        // 真正的 SDL2 与 SDL3 的 SDL2 兼容层必须互斥加载。
-        // SDL2 Android 路径使用独立的 SDL2 Java 胶水层和系统图形栈。
-        val useSdl2 = runCatching { SdlVersion.isSdl2(SettingsAccess.runtimeSdlVersion) }
-            .getOrDefault(false)
         try {
             System.loadLibrary("fmodL")
             System.loadLibrary("fmod")
@@ -106,29 +99,10 @@ object GameLauncher {
             System.loadLibrary("fmodstudio")
             System.loadLibrary("dotnethost")
             System.loadLibrary("theorafile")
-            if (useSdl2) {
-                // RAL: SDL2 路径使用「从源码编译的 SDL2 版」FAudio/FNA3D：
-                //   core/libs/{FAudio,FNA3D} + -DBUILD_SDL3=OFF + 官方 androidbuildlibs 构建的
-                //   libSDL2.so（scripts/sdl2/build-fna-sdl2.sh / build-sdl2.sh）。
-                // 包内不存在名为 libFNA3D.so / libFAudio.so 的文件（两套都以 _sdl2/_sdl3 命名，
-                // SONAME 统一为 libFNA3D.so / libFAudio.so），而游戏侧 P/Invoke 是
-                // dlopen("libFNA3D.so")：bionic 按文件名找不到文件时会回退到「已加载库的
-                // SONAME 匹配」，因此这里预载哪一套就生效哪一套。
-                // SDL2 先由这里显式加载，确保 Android 执行 SDL 的 JNI_OnLoad。
-                // Load SDL2 directly before libraries that list it as DT_NEEDED.
-                // Android may skip SDL's JNI_OnLoad for an indirect dependency,
-                // leaving JavaVM unset when SDL initializes touch input.
-                System.loadLibrary("SDL2")
-                System.loadLibrary("FAudio_sdl2")
-                System.loadLibrary("FNA3D_sdl2")
-            } else {
-                // SDL3 版同样以 _sdl3 命名，理由见上（游戏侧按 SONAME 命中已加载的这份）
-                System.loadLibrary("SDL3")
-                System.loadLibrary("SDL2_compat")
-                System.loadLibrary("FAudio_sdl3")
-                System.loadLibrary("FNA3D_sdl3")
-                AppLog.i(TAG, "SDL3 runtime with sdl2-compat loaded for SDL2 API consumers")
-            }
+            // Load SDL2 directly so Android runs its JNI_OnLoad before dependent libraries.
+            System.loadLibrary("SDL2")
+            System.loadLibrary("FAudio_sdl2")
+            System.loadLibrary("FNA3D_sdl2")
             System.loadLibrary("main")
             System.loadLibrary("openal32")
             System.loadLibrary("lwjgl_lz4")
@@ -300,13 +274,11 @@ object GameLauncher {
             AppLog.d(TAG, "应用用户设置 / Applying settings configuration...")
             AppLog.d(TAG, "  - 大核亲和性 / Big core affinity: ${settings.setThreadAffinityToBigCoreEnabled}")
             AppLog.d(TAG, "  - 多点触控 / Touch multitouch: ${settings.isTouchMultitouchEnabled}")
-            val touchInputMode = settings.touchInputMode
-            AppLog.i(TAG, "Touch input mode: ${touchInputMode.value}; automatic mouse fallback: disabled")
 
             // 步骤6：配置启动钩子（补丁）
             // Step 6: Configure startup hooks (patches)
             val startupHooks = if (enabledPatches != null && enabledPatches.isNotEmpty())
-                PatchManager.constructStartupHooksEnvVar(enabledPatches, touchInputMode).ifBlank { null } else null
+                PatchManager.constructStartupHooksEnvVar(enabledPatches).ifBlank { null } else null
 
             if (startupHooks != null) {
                 AppLog.d(TAG, "DOTNET_STARTUP_HOOKS 值 / value: $startupHooks")
@@ -336,8 +308,8 @@ object GameLauncher {
 
                 // 触摸输入配置
                 // Touch input configuration
-                "SDL_TOUCH_MOUSE_EVENTS" to if (touchInputMode == TouchInputMode.SDL) "1" else "0",
-                "SDL_MOUSE_TOUCH_EVENTS" to if (touchInputMode == TouchInputMode.MOD) "0" else "1",
+                "SDL_TOUCH_MOUSE_EVENTS" to "1",
+                "SDL_MOUSE_TOUCH_EVENTS" to "1",
                 "SDL_TOUCH_MOUSE_MULTITOUCH" to if (settings.isTouchMultitouchEnabled) "1" else "0",
 
                 // 内部渲染倍率（实验性）：0.8 保证高度 ≥ 720，TML 不会抬高 screen 尺寸
@@ -419,14 +391,7 @@ object GameLauncher {
 
             // 步骤11：按选中的运行时引擎启动（CoreCLR / Mono）
             // Step 11: Launch with the selected runtime engine (CoreCLR / Mono)
-            // The managed backend cannot override the Activity that owns SDL's Android JNI bindings.
-            val sdlBackend = if (SdlVersion.requiresSdl2Compat(File(assemblyPath))) {
-                "SDL2"
-            } else {
-                SdlVersion.displayName(SettingsAccess.runtimeSdlVersion)
-            }
-            EnvVarsManager.quickSetEnvVars(mapOf("FNA_PLATFORM_BACKEND" to sdlBackend))
-            AppLog.i(TAG, "FNA API backend: $sdlBackend; SDL runtime: ${SettingsAccess.runtimeSdlVersion}")
+            EnvVarsManager.quickSetEnvVars(mapOf("FNA_PLATFORM_BACKEND" to "SDL2"))
 
             val runtimeSpec = resolveRuntimeSpec(dotNetRuntimeVersionOverride)
             val decodedRuntime = RuntimeSpec.decode(runtimeSpec)

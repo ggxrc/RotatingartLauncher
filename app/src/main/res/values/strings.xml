@@ -211,21 +211,13 @@
     <string name="renderer_native_desc">Native hardware acceleration, best performance. Limited features, some games may have compatibility issues</string>
     <string name="renderer_gl4es">GL4ES</string>
     <string name="renderer_gl4es_desc">OpenGL translation layer, strong compatibility. Minor performance overhead from translation</string>
-    <string name="renderer_gl4es_angle">GL4ES + ANGLE</string>
-    <string name="renderer_gl4es_angle_desc">Translates to Vulkan backend, best balance of compatibility and performance (Recommended)</string>
-    <string name="renderer_angle">ANGLE (Vulkan)</string>
-    <string name="renderer_angle_desc">OpenGL ES over Vulkan (Google official, requires Android 7.0+)</string>
     <string name="renderer_mobileglues">MobileGlues 1.3.4</string>
     <string name="renderer_mobileglues_desc">OpenGL 4.6 translated to OpenGL ES 3.2 (modern translation layer)</string>
-    <string name="renderer_zink">Zink (Mesa Vulkan)</string>
-    <string name="renderer_zink_desc">Desktop OpenGL over Vulkan (Mesa Zink + Turnip)</string>
     
     <string name="renderer_opengl">OpenGL (gl4es+)</string>
     <string name="renderer_opengl_desc">Via gl4es+ translation layer</string>
     <string name="renderer_opengles3">OpenGL ES 3 (Native)</string>
     <string name="renderer_opengles3_desc">Use native OpenGL ES 3</string>
-    <string name="renderer_vulkan">Vulkan (Experimental)</string>
-    <string name="renderer_vulkan_desc">Use Vulkan API</string>
     <string name="renderer_changed">Renderer changed</string>
 
     <!-- Developer Settings -->
@@ -1782,7 +1774,11 @@
     <string name="import_guide_step4_item3">Confirm the detection result above is correct</string>
     <string name="import_guide_step4_item4">Tap Start Import and wait for installation to finish</string>
     <string name="import_guide_step4_item5">Return to game list to launch the game</string>
-    <string name="import_game_file_subtitle_hint">Select a .sh or .zip installer package</string>
+    <string name="import_game_file_subtitle_hint">Choose a .sh, .zip, Godot .pck, or LÖVE .love file</string>
+    <string name="import_desktop_mod_loader">Import this game without a mod loader.</string>
+    <string name="import_love_invalid">Choose a LÖVE package with main.lua at the top level.</string>
+    <string name="import_godot_invalid">Choose an unencrypted standalone PCK exported with Godot 4.0 through 4.4.</string>
+    <string name="launch_install_love">Install LÖVE for Android, then launch the game again.</string>
     <string name="import_modloader_subtitle_hint">tModLoader / SMAPI (optional)</string>
     <string name="import_optional_badge">Optional</string>
     <string name="import_in_progress_percent">Importing... %1$d%%</string>
@@ -1801,10 +1797,6 @@
     <string name="settings_game_low_latency_audio_subtitle">Reduce audio latency. May increase power usage</string>
     <string name="settings_game_runtime_section">Runtime</string>
     <string name="settings_game_runtime_subtitle">Set the default .NET runtime version for games</string>
-    <string name="settings_sdl_version_title">SDL Version</string>
-    <string name="settings_sdl_version_subtitle">Choose the SDL runtime version</string>
-    <string name="settings_sdl_version_sdl2">SDL2</string>
-    <string name="settings_sdl_version_sdl3">SDL3</string>
     <string name="settings_game_renderer_section">Rendering</string>
 
     <string name="download_enter">Enter</string>
@@ -2107,12 +2099,6 @@
     <string name="settings_about_open_source_section">Open Source</string>
     <string name="settings_about_open_source_subtitle">View open-source libraries used by this app</string>
     <string name="about_core_developer">Core Developer</string>
-    <string name="game_launch_sdl2_compatibility">This game requires SDL2. Using SDL2 for this launch.</string>
-    <string name="settings_touch_input_mode_title">Touch input mode</string>
-    <string name="settings_touch_input_mode_mod">Mod touch</string>
-    <string name="settings_touch_input_mode_sdl">SDL touch</string>
-    <string name="settings_touch_input_mode_mod_description">Use mod touch controls and hide the cursor. Requires a touch mod; takes effect on the next game launch.</string>
-    <string name="settings_touch_input_mode_sdl_description">Use SDL touch mouse controls. Takes effect on the next game launch.</string>
 
     <!-- Optional Android refresh rate override -->
     <string name="settings_unlock_refresh_rate_title">Unlock refresh rate limit</string>

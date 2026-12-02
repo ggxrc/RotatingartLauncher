@@ -4,10 +4,8 @@ import com.app.ralaunch.core.model.BackgroundType
 import com.app.ralaunch.core.model.AppSettings
 import com.app.ralaunch.core.model.KeyboardType
 import com.app.ralaunch.core.model.ThemeMode
-import com.app.ralaunch.core.model.TouchInputMode
 import com.app.ralaunch.core.di.contract.ISettingsRepositoryServiceV2
 import com.app.ralaunch.core.platform.runtime.RendererRegistry
-import com.app.ralaunch.core.platform.runtime.SdlVersion
 import kotlinx.coroutines.runBlocking
 import org.koin.java.KoinJavaComponent
 
@@ -95,22 +93,6 @@ object SettingsAccess {
 
     val isTouchMultitouchEnabled: Boolean
         get() = settings.touchMultitouchEnabled
-
-    /** 选中的 SDL 版本（"sdl3"/"sdl2"），归一化后返回；默认 SDL2 */
-    val selectedSdlVersion: String
-        get() = SdlVersion.normalize(settings.selectedSdlVersion)
-
-    /** SDL's JNI and native libraries must follow the active Activity after compatibility fallback. */
-    val runtimeSdlVersion: String
-        get() = when {
-            org.libsdl.app2.SDL.getContext() is org.libsdl.app2.SDLActivity -> SdlVersion.SDL2
-            org.libsdl.app.SDL.getContext() is org.libsdl.app.SDLActivity -> SdlVersion.SDL3
-            else -> selectedSdlVersion
-        }
-
-    var isUseSdl2: Boolean
-        get() = SdlVersion.isSdl2(settings.selectedSdlVersion)
-        set(value) = update { selectedSdlVersion = if (value) SdlVersion.SDL2 else SdlVersion.SDL3 }
 
     // FNA 触屏设置
     var mouseRightStickSpeed: Int
@@ -231,9 +213,6 @@ object SettingsAccess {
     var isTouchEventEnabled: Boolean
         get() = settings.touchEventEnabled
         set(value) = update { touchEventEnabled = value }
-
-    val touchInputMode: TouchInputMode
-        get() = TouchInputMode.fromValue(settings.touchInputMode)
 
     var isHalfResolutionRendering: Boolean
         get() = settings.halfResolutionRendering

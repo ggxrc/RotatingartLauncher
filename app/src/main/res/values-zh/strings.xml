@@ -206,17 +206,11 @@
     <string name="renderer_native_desc">原生硬件加速，性能最佳。但功能有限，部分游戏可能有兼容性问题</string>
     <string name="renderer_gl4es">GL4ES</string>
     <string name="renderer_gl4es_desc">OpenGL 翻译层，兼容性强。翻译有轻微性能开销</string>
-    <string name="renderer_gl4es_angle">GL4ES + ANGLE</string>
-    <string name="renderer_gl4es_angle_desc">翻译至 Vulkan 后端，兼容性与性能最佳平衡（推荐）</string>
-    <string name="renderer_angle">ANGLE (Vulkan)</string>
-    <string name="renderer_angle_desc">OpenGL ES over Vulkan（Google官方，需要 Android 7.0+）</string>
     
     <string name="renderer_opengl">OpenGL (gl4es+)</string>
     <string name="renderer_opengl_desc">通过 gl4es+ 翻译层</string>
     <string name="renderer_opengles3">OpenGL ES 3 (Native)</string>
     <string name="renderer_opengles3_desc">使用原生 OpenGL ES 3</string>
-    <string name="renderer_vulkan">Vulkan (实验性)</string>
-    <string name="renderer_vulkan_desc">使用 Vulkan API</string>
     <string name="renderer_changed">渲染器已更改</string>
 
     <!-- 开发者设置 -->
@@ -1618,7 +1612,11 @@
     <string name="import_guide_step4_item3">确认上方识别结果无误</string>
     <string name="import_guide_step4_item4">点击「开始导入」等待安装完成</string>
     <string name="import_guide_step4_item5">返回游戏列表即可启动游戏</string>
-    <string name="import_game_file_subtitle_hint">选择 .sh 或 .zip 安装包</string>
+    <string name="import_game_file_subtitle_hint">选择 .sh、.zip、Godot 的 .pck、LÖVE 的 .love 游戏包</string>
+    <string name="import_desktop_mod_loader">请单独导入此游戏包。</string>
+    <string name="import_love_invalid">请选择根目录含有 main.lua 的 LÖVE 游戏包。</string>
+    <string name="import_godot_invalid">请选择 Godot 4.0 至 4.4 导出的未加密独立 PCK 游戏包。</string>
+    <string name="launch_install_love">请先安装安卓版 LÖVE，再启动游戏。</string>
     <string name="import_modloader_subtitle_hint">tModLoader / SMAPI 等（可选）</string>
     <string name="import_optional_badge">可选</string>
     <string name="import_in_progress_percent">导入中... %1$d%%</string>
@@ -1636,10 +1634,6 @@
     <string name="settings_game_low_latency_audio_subtitle">降低音频延迟，可能增加功耗</string>
     <string name="settings_game_runtime_section">运行时</string>
     <string name="settings_game_runtime_subtitle">设置游戏默认使用的 .NET 运行时版本</string>
-    <string name="settings_sdl_version_title">SDL 版本</string>
-    <string name="settings_sdl_version_subtitle">选择 SDL 运行版本</string>
-    <string name="settings_sdl_version_sdl2">SDL2</string>
-    <string name="settings_sdl_version_sdl3">SDL3</string>
     <string name="settings_game_renderer_section">渲染</string>
     <string name="download_enter">进入</string>
     <string name="gog_no_linux_version">该游戏没有 Linux 版本</string>
@@ -2005,8 +1999,6 @@
     <string name="settings_fps_60">60 FPS</string>
     <string name="renderer_mobileglues">MobileGlues 1.3.4</string>
     <string name="renderer_mobileglues_desc">OpenGL 4.6 翻译到 OpenGL ES 3.2（现代翻译层）</string>
-    <string name="renderer_zink">Zink (Mesa Vulkan)</string>
-    <string name="renderer_zink_desc">基于 Vulkan 的桌面 OpenGL（Mesa Zink + Turnip）</string>
     <string name="patch_status_changed_message">%1$s - %2$s：%3$s</string>
     <string name="gog_game_id">ID：%1$d</string>
     <string name="appearance_image_background_set">图片背景已设置，不透明度已自动调整为 90%%</string>
@@ -2069,12 +2061,6 @@
     <string name="install_plugin_display_name_terraria_tmodloader">Terraria / tModLoader</string>
     <string name="install_plugin_display_name_stardew_smapi">Stardew Valley / SMAPI</string>
     <string name="shared_unknown">未知</string>
-    <string name="game_launch_sdl2_compatibility">此游戏仅支持 SDL2，本次启动将自动使用 SDL2。</string>
-    <string name="settings_touch_input_mode_title">触屏输入模式</string>
-    <string name="settings_touch_input_mode_mod">模组触屏</string>
-    <string name="settings_touch_input_mode_sdl">SDL 触屏</string>
-    <string name="settings_touch_input_mode_mod_description">使用触屏模组操作并隐藏鼠标，需要安装触屏模组，下次启动游戏生效。</string>
-    <string name="settings_touch_input_mode_sdl_description">使用 SDL 触屏鼠标操作，下次启动游戏生效。</string>
 
     <!-- Optional Android refresh rate override -->
     <string name="settings_unlock_refresh_rate_title">解锁刷新率限制</string>

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>RAL.SteamBridge</AssemblyName>
+    <RootNamespace>RAL.SteamBridge</RootNamespace>
+    <Nullable>annotations</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SteamKit2" HintPath="../../lib/SteamKit2.dll" Private="false" />
+    <Reference Include="DepotDownloader" HintPath="../../lib/DepotDownloader.dll" Private="false" />
+    <Reference Include="protobuf-net.Core" HintPath="../../lib/protobuf-net.Core.dll" Private="false" />
+  </ItemGroup>
+</Project>

@@ -1,10 +1,14 @@
 package com.app.ralaunch.core.common
 
 import android.content.Context
+import android.content.ClipData
+import android.content.Intent
+import androidx.core.content.FileProvider
+import com.app.ralaunch.core.model.GameEngine
+import com.app.ralaunch.core.platform.android.provider.RaLaunchFileProvider
 import com.app.ralaunch.core.model.GameItem
-import com.app.ralaunch.feature.game.ui.legacy.GameActivity
+import com.app.ralaunch.feature.game.ui.godot.GodotGameActivity
 import com.app.ralaunch.feature.game.ui.sdl2.GameActivitySdl2
-import com.app.ralaunch.core.platform.runtime.SdlVersion
 import com.app.ralaunch.core.logging.AppLog
 import java.io.File
 
@@ -42,20 +46,28 @@ class GameLaunchManager(private val context: Context) {
             return false
         }
 
-        AppLog.i(TAG, "Game runtime: dotnet")
-
-        // RAL: 依据「SDL 版本」设置选择入口 Activity。
-        //  - SDL3：GameActivity（继承 SDLActivity，Android 视频后端）
-        //  - SDL2：GameActivitySdl2（org.libsdl.app2，Android 视频后端）
-        val effective = SettingsAccess.selectedSdlVersion
-        if (effective == SdlVersion.SDL2) {
-            AppLog.i(TAG, "SDL version: SDL2 (Android)")
-            GameActivitySdl2.launch(context = context, gameStorageId = game.id)
-        } else {
-            AppLog.i(TAG, "SDL version: SDL3 (Android)")
-            GameActivity.launch(context = context, gameStorageId = game.id)
+        if (game.launchEngine == GameEngine.GODOT) {
+            GodotGameActivity.launch(context, gameFile)
+            return true
         }
 
+        if (game.launchEngine == GameEngine.LOVE) {
+            if (!gameFile.extension.equals("love", ignoreCase = true) ||
+                gameFile.canonicalFile.parentFile != File(requireNotNull(game.storageRootPathFull)).canonicalFile
+            ) return false
+            val uri = FileProvider.getUriForFile(context, RaLaunchFileProvider.AUTHORITY, gameFile)
+            val mime = "application/x-love-game"
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).setPackage("org.love2d.android")
+            val intent = if (view.resolveActivity(context.packageManager) != null) view else {
+                Intent(Intent.ACTION_SEND).setType(mime).setPackage("org.love2d.android")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+            }
+            intent.clipData = ClipData.newRawUri(gameFile.name, uri)
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+            return true
+        }
+
+        GameActivitySdl2.launch(context = context, gameStorageId = game.id)
         return true
     }
 }

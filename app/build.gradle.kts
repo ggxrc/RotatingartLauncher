@@ -142,6 +142,7 @@ android {
 }
 
 dependencies {
+    implementation("org.godotengine:godot:4.4.1.stable")
     // 本地 JAR/AAR 依赖
     implementation(files("../external/libs/libSystem.Security.Cryptography.Native.Android.jar"))
     implementation(files("../external/libs/fmod.jar"))

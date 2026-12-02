@@ -75,16 +75,6 @@ enum class KeyboardType(val value: String, val displayName: String) {
     }
 }
 
-enum class TouchInputMode(val value: String) {
-    MOD("mod"),
-    SDL("sdl");
-
-    companion object {
-        fun fromValue(value: String): TouchInputMode =
-            entries.find { it.value == value.trim().lowercase() } ?: MOD
-    }
-}
-
 /**
  * 应用设置 (跨平台版本)
  */
@@ -109,7 +99,6 @@ data class AppSettings(
     var virtualControllerAsFirst: Boolean = false,
     var backButtonOpenMenu: Boolean = false,
     var touchMultitouchEnabled: Boolean = true,
-    var touchInputMode: String = TouchInputMode.MOD.value,
     var fpsDisplayEnabled: Boolean = false,
     var fpsDisplayX: Float = -1f,
     var fpsDisplayY: Float = -1f,
@@ -182,12 +171,6 @@ data class AppSettings(
     var selectedMonoRuntimeVersion: String = "",
     /** 选中的 .NET 运行时引擎："dotnet"（CoreCLR）或 "mono" */
     var selectedRuntimeEngine: String = "dotnet",
-    /**
-     * 选中的 SDL 版本："sdl3"（Android 后端 + SDLActivity Java 绑定）或
-     * "sdl2"（Android 后端 + org.libsdl.app2 Java 胶水层）。
-     * 见 [com.app.ralaunch.core.platform.runtime.SdlVersion]。
-     */
-    var selectedSdlVersion: String = "sdl2",
     var selectedBox64RuntimeVersion: String = ""
 ) {
     companion object {

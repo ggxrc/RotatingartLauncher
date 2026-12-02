@@ -18,7 +18,7 @@ import androidx.savedstate.SavedStateRegistryOwner
 /**
  * 给「非 AppCompatActivity」的 Activity 补上 Compose 需要的 ViewTree owners。
  *
- * 背景：SDL2/SDL3 的 Java 胶水层（org.libsdl.app2.SDLActivity / org.libsdl.app.SDLActivity）
+ * 背景：SDL2 的 Java 胶水层（org.libsdl.app2.SDLActivity）
  * 都直接继承 android.app.Activity，不提供 LifecycleOwner / SavedStateRegistryOwner。
  * 而 ComposeView 在 onAttachedToWindow 时会向上查找 ViewTreeLifecycleOwner，
  * 找不到就抛 IllegalStateException（实测为 FATAL EXCEPTION: SDLActivity）：

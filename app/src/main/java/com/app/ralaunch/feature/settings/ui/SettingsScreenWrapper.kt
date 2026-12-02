@@ -109,8 +109,6 @@ import com.app.ralaunch.core.navigation.NavState
 import com.app.ralaunch.core.navigation.navigateToLogViewer
 import com.app.ralaunch.core.navigation.navigateToPatchManagement
 import com.app.ralaunch.core.platform.runtime.RuntimeSpec
-import com.app.ralaunch.core.platform.runtime.SdlVersion
-import com.app.ralaunch.core.model.TouchInputMode
 import com.app.ralaunch.core.platform.runtime.AndroidRendererRegistry
 import com.app.ralaunch.core.ui.dialog.DotNetRuntimeOption
 import com.app.ralaunch.core.ui.dialog.DotNetRuntimeSelectDialog
@@ -424,25 +422,6 @@ private fun ControlsSettingsPane(
     with(uiState) {
         SettingsPaneColumn {
             SettingsSection(title = androidStringResource(R.string.settings_controls_touch_section)) {
-                ChoiceSettingItem(
-                    title = androidStringResource(R.string.settings_touch_input_mode_title),
-                    subtitle = androidStringResource(
-                        if (touchInputMode == TouchInputMode.MOD) R.string.settings_touch_input_mode_mod_description
-                        else R.string.settings_touch_input_mode_sdl_description
-                    ),
-                    icon = Icons.Default.TouchApp,
-                    selectedValue = touchInputMode.value,
-                    options = listOf(
-                        TouchInputMode.MOD.value to androidStringResource(R.string.settings_touch_input_mode_mod),
-                        TouchInputMode.SDL.value to androidStringResource(R.string.settings_touch_input_mode_sdl)
-                    ),
-                    onValueSelected = {
-                        viewModel.onEvent(SettingsEvent.SetTouchInputMode(TouchInputMode.fromValue(it)))
-                    }
-                )
-
-                SettingsDivider()
-
                 SwitchSettingItem(
                     title = androidStringResource(R.string.settings_controls_multitouch_title),
                     subtitle = androidStringResource(R.string.settings_controls_multitouch_subtitle),
@@ -588,17 +567,6 @@ private fun GameSettingsPane(
                             showDotNetRuntimeDialog = true
                         }
                     }
-                )
-
-                SettingsDivider()
-
-                // RAL: SDL2/3 版本选择。两套都使用 Android 视频后端和各自的 Java 胶水层。
-                SdlVersionSettingItem(
-                    title = androidStringResource(R.string.settings_sdl_version_title),
-                    subtitle = androidStringResource(R.string.settings_sdl_version_subtitle),
-                    icon = Icons.Default.Layers,
-                    selectedVersion = selectedSdlVersion,
-                    onVersionSelected = { viewModel.onEvent(SettingsEvent.SetSdlVersion(it)) }
                 )
 
                 SettingsDivider()

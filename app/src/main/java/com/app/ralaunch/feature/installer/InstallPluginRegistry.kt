@@ -1,6 +1,7 @@
 package com.app.ralaunch.feature.installer
 
 import com.app.ralaunch.feature.installer.plugins.CelesteInstallPlugin
+import com.app.ralaunch.feature.installer.plugins.DesktopGameInstallPlugin
 import com.app.ralaunch.feature.installer.plugins.SmapiInstallPlugin
 import com.app.ralaunch.feature.installer.plugins.TerrariaInstallPlugin
 import java.io.File
@@ -18,6 +19,7 @@ object InstallPluginRegistry {
         registerPlugin(TerrariaInstallPlugin())
         registerPlugin(SmapiInstallPlugin())
         registerPlugin(CelesteInstallPlugin())
+        registerPlugin(DesktopGameInstallPlugin())
     }
     
     /**

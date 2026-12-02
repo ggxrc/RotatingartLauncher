@@ -15,7 +15,8 @@ data class GameItemUi(
     val isShortcut: Boolean = false,
     val modLoaderEnabled: Boolean = true,
     val rendererOverride: String? = null,
-    val dotNetRuntimeVersionOverride: String? = null
+    val dotNetRuntimeVersionOverride: String? = null,
+    val launchEngine: GameEngine = GameEngine.MANAGED
 ) {
     /**
      * @deprecated Use `id` instead. This alias will be removed in a future version.
@@ -35,7 +36,8 @@ fun GameItem.toUiModel(): GameItemUi = GameItemUi(
     iconPathFull = iconPathFull,  // Use absolute path for UI
     modLoaderEnabled = modLoaderEnabled,
     rendererOverride = rendererOverride,
-    dotNetRuntimeVersionOverride = dotNetRuntimeVersionOverride
+    dotNetRuntimeVersionOverride = dotNetRuntimeVersionOverride,
+    launchEngine = launchEngine
 )
 
 /**

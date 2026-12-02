@@ -398,5 +398,6 @@ fun defaultLicenses() = listOf(
     LicenseInfo("Material Icons", "Apache 2.0", "Material Design 图标"),
     LicenseInfo("AndroidX", "Apache 2.0", "Android 扩展库"),
     LicenseInfo("FNA", "Ms-PL", "XNA 移植框架"),
-    LicenseInfo("MonoMod", "MIT", "Mono 修改框架")
+    LicenseInfo("MonoMod", "MIT", "Mono 修改框架"),
+    LicenseInfo("Godot Engine", "MIT", "https://godotengine.org/license/")
 )

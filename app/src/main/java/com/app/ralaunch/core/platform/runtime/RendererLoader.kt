@@ -70,10 +70,8 @@ object RendererLoader {
     @JvmStatic
     fun getCurrentRenderer(): String {
         val ralcoreRenderer = Os.getenv("RALCORE_RENDERER")
-        val ralcoreEgl = Os.getenv("RALCORE_EGL")
         return when {
             !ralcoreRenderer.isNullOrEmpty() -> ralcoreRenderer
-            ralcoreEgl?.contains("angle") == true -> "angle"
             else -> "native"
         }
     }

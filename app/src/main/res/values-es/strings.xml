@@ -171,17 +171,11 @@
     <string name="renderer_native_desc">Aceleración de hardware nativa, mejor rendimiento. Funciones limitadas, algunos juegos pueden tener problemas de compatibilidad</string>
     <string name="renderer_gl4es">GL4ES</string>
     <string name="renderer_gl4es_desc">Capa de traducción OpenGL, fuerte compatibilidad. Ligera sobrecarga de rendimiento por la traducción</string>
-    <string name="renderer_gl4es_angle">GL4ES + ANGLE</string>
-    <string name="renderer_gl4es_angle_desc">Traduce al backend Vulkan, mejor equilibrio entre compatibilidad y rendimiento (Recomendado)</string>
-    <string name="renderer_angle">ANGLE (Vulkan)</string>
-    <string name="renderer_angle_desc">OpenGL ES sobre Vulkan (oficial de Google, requiere Android 7.0+)</string>
     
     <string name="renderer_opengl">OpenGL (gl4es+)</string>
     <string name="renderer_opengl_desc">A través de la capa de traducción gl4es+</string>
     <string name="renderer_opengles3">OpenGL ES 3 (Nativo)</string>
     <string name="renderer_opengles3_desc">Usar OpenGL ES 3 nativo</string>
-    <string name="renderer_vulkan">Vulkan (Experimental)</string>
-    <string name="renderer_vulkan_desc">Usar API Vulkan</string>
     <string name="renderer_changed">Renderizador cambiado</string>
 
     <!-- Configuración del Desarrollador -->
@@ -1389,8 +1383,6 @@
     <string name="settings_game_fps_limit_subtitle">Limita los FPS máximos del juego para ahorrar energía</string>
     <string name="renderer_mobileglues">MobileGlues 1.3.4</string>
     <string name="renderer_mobileglues_desc">OpenGL 4.6 traducido a OpenGL ES 3.2 (capa de traducción moderna)</string>
-    <string name="renderer_zink">Zink (Mesa Vulkan)</string>
-    <string name="renderer_zink_desc">OpenGL de escritorio sobre Vulkan (Mesa Zink + Turnip)</string>
     <string name="patch_status_changed_message">%1$s - %2$s: %3$s</string>
     <string name="import_storage_init_failed">No se pudo inicializar el almacenamiento del juego</string>
     <string name="gog_game_id">ID: %1$d</string>
@@ -1761,7 +1753,7 @@ Invitado: resultado=%3$d%4$s</string>
     <string name="import_guide_step4_item3">Confirma que el resultado de detección de arriba es correcto</string>
     <string name="import_guide_step4_item4">Toca Iniciar importación y espera a que termine la instalación</string>
     <string name="import_guide_step4_item5">Vuelve a la lista de juegos para iniciar el juego</string>
-    <string name="import_game_file_subtitle_hint">Selecciona un paquete instalador .sh o .zip</string>
+    <string name="import_game_file_subtitle_hint">Selecciona .sh, .zip, un .pck de Godot, un juego LÖVE (.love).</string>
     <string name="import_modloader_subtitle_hint">tModLoader / SMAPI (opcional)</string>
     <string name="import_optional_badge">Opcional</string>
     <string name="import_in_progress_percent">Importando... %1$d%%</string>
