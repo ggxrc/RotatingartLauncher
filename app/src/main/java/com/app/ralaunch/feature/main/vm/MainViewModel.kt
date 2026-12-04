@@ -13,6 +13,8 @@ import com.app.ralaunch.core.di.contract.IGameRepositoryServiceV3
 import com.app.ralaunch.core.di.contract.ISettingsRepositoryServiceV2
 import com.app.ralaunch.core.navigation.NavDestination
 import com.app.ralaunch.core.navigation.NavigationEvent
+import com.app.ralaunch.core.navigation.Screen
+import com.app.ralaunch.feature.installer.GameDefinition
 import com.app.ralaunch.core.model.GameItem
 import com.app.ralaunch.core.model.GameEngine
 import com.app.ralaunch.core.model.applyFromUiModel
@@ -78,6 +80,7 @@ class MainViewModel(
             is MainUiEvent.GameSelected -> selectGame(event.game.id)
             is MainUiEvent.GameEdited -> updateGame(event.game)
             is MainUiEvent.LaunchRequested -> launchSelectedGame()
+            is MainUiEvent.LaunchGameDirectly -> gameItemsMap[event.storageId]?.let(::launchGame)
             is MainUiEvent.DeleteRequested -> requestDeleteSelectedGame()
             is MainUiEvent.DeleteDialogDismissed -> dismissDeleteDialog()
             is MainUiEvent.DeleteConfirmed -> confirmDelete()
@@ -335,6 +338,16 @@ class MainViewModel(
             return
         }
 
+        // Celeste with Everest always opens through Olympus (mod manager), which then launches it.
+        if (game.gameId == GameDefinition.EVEREST.gameId) {
+            emitEffect(MainUiEffect.Navigate(NavigationEvent.NavigateTo(Screen.Olympus(game.id))))
+            return
+        }
+
+        launchGame(game)
+    }
+
+    private fun launchGame(game: GameItem) {
         viewModelScope.launch {
             val success = try {
                 gameLaunchManager.launchGame(game)

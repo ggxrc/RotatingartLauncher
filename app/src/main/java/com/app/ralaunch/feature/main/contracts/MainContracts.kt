@@ -44,6 +44,8 @@ sealed interface MainUiEvent {
     data class GameSelected(val game: GameItemUi) : MainUiEvent
     data class GameEdited(val game: GameItemUi) : MainUiEvent
     data object LaunchRequested : MainUiEvent
+    /** Launches a game, skipping the Olympus step (used by Olympus' Play button). */
+    data class LaunchGameDirectly(val storageId: String) : MainUiEvent
     data object DeleteRequested : MainUiEvent
     data object DeleteDialogDismissed : MainUiEvent
     data object DeleteConfirmed : MainUiEvent

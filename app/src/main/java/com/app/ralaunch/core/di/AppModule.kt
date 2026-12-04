@@ -48,6 +48,10 @@ import com.app.ralaunch.feature.main.vm.MainViewModel
 import com.app.ralaunch.feature.main.vm.GameInfoEditViewModel
 import com.app.ralaunch.feature.patch.data.PatchManager
 import com.app.ralaunch.feature.patch.vm.PatchManagementViewModel
+import com.app.ralaunch.feature.olympus.service.EverestModsService
+import com.app.ralaunch.feature.olympus.service.EverestVersionService
+import com.app.ralaunch.feature.olympus.service.OlympusApiClient
+import com.app.ralaunch.feature.olympus.vm.OlympusViewModel
 import com.app.ralaunch.feature.script.JavaScriptExecutor
 import com.app.ralaunch.feature.settings.vm.AppInfo
 import com.app.ralaunch.feature.settings.vm.SettingsViewModel
@@ -203,6 +207,23 @@ val appModule = module {
     single { SteamSession(androidContext(), get()) }
 
     single { SteamGameDownloader(get()) }
+
+    // Olympus (Celeste/Everest mod manager)
+    single { OlympusApiClient() }
+
+    single { EverestModsService(get()) }
+
+    single { EverestVersionService(androidContext(), get()) }
+
+    viewModel {
+        OlympusViewModel(
+            appContext = androidContext(),
+            gameRepository = get(),
+            api = get(),
+            modsService = get(),
+            versionService = get()
+        )
+    }
 
     single {
         SponsorRepositoryService(androidContext())

@@ -209,6 +209,8 @@ dependencies {
     implementation(libs.xz)
     implementation(libs.android.svg)
     implementation(libs.mozilla.rhino)
+    // YAML parsing for Everest everest.yaml / update database (Olympus integration)
+    implementation(libs.snakeyaml.engine)
 
     // 测试依赖
     testImplementation(libs.junit)

@@ -55,6 +55,12 @@ fun NavState.navigateToGameDetail(storageId: String) =
     navigateTo(Screen.GameDetail(storageId), addToBackStack = true)
 
 /**
+ * NavState 导航扩展：导航到 Olympus（Celeste/Everest 模组管理器）
+ */
+fun NavState.navigateToOlympus(storageId: String) =
+    navigateTo(Screen.Olympus(storageId), addToBackStack = true)
+
+/**
  * NavState 导航扩展：导航到补丁管理
  */
 fun NavState.navigateToPatchManagement() =

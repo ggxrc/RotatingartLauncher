@@ -80,6 +80,12 @@
             android:windowSoftInputMode="adjustPan"
             android:process=":game" />
 
+        <!-- 在独立进程中运行 .NET 工具（如 Everest MiniInstaller）：CoreCLR 每个进程只能启动一次 -->
+        <service
+            android:name=".core.platform.runtime.dotnet.IsolatedDotNetToolService"
+            android:exported="false"
+            android:process=":dotnet_tool" />
+
         <activity
             android:name=".feature.game.ui.godot.GodotGameActivity"
             android:configChanges="orientation|keyboard|keyboardHidden|navigation|screenSize|screenLayout|smallestScreenSize|uiMode|density"

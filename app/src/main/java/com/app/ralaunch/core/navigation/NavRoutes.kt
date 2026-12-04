@@ -55,6 +55,11 @@ sealed class Screen(
         route = "game_detail/$storageId"
     )
 
+    /** Olympus：Celeste (Everest) 模组管理器（参数为游戏存储 ID） */
+    data class Olympus(val storageId: String) : Screen(
+        route = "olympus/$storageId"
+    )
+
     /** 补丁管理 */
     data object PatchManagement : Screen("patch_management")
 
@@ -81,6 +86,7 @@ sealed class Screen(
                 "initialization" -> Initialization
                 "file_browser" -> FileBrowser(parts.getOrNull(1) ?: "")
                 "game_detail" -> parts.getOrNull(1)?.let { GameDetail(it) }
+                "olympus" -> parts.getOrNull(1)?.let { Olympus(it) }
                 "patch_management" -> PatchManagement
                 "log_viewer" -> LogViewer
                 "control_editor" -> ControlEditor(parts.getOrNull(1))

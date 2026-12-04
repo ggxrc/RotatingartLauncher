@@ -38,6 +38,7 @@ lifecycleViewmodel = "2.9.1"
 # Navigation
 navigationCompose = "2.8.5"
 rhino = "1.8.0"
+snakeyamlEngine = "2.9"
 gson = "2.14.0"
 sevenzipJBinding = "Release-16.02-2.03"
 javasteam = "1.8.0"
@@ -46,6 +47,7 @@ zstdJni = "1.5.7-4"
 protobufJava = "4.31.1"
 
 [libraries]
+snakeyaml-engine = { group = "org.snakeyaml", name = "snakeyaml-engine", version.ref = "snakeyamlEngine" }
 javasteam = { group = "in.dragonbra", name = "javasteam", version.ref = "javasteam" }
 javasteam-depotdownloader = { group = "in.dragonbra", name = "javasteam-depotdownloader", version.ref = "javasteam" }
 bouncycastle-bcprov = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
