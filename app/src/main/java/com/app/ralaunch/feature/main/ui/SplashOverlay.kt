@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.main.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -192,7 +193,7 @@ fun SplashOverlay(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.5.sp
                     ),
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f),
+                    color = AppTokens.colors.textMuted,
                     modifier = Modifier.alpha(textAlpha)
                 )
             }

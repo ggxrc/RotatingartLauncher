@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.main.ui
 
+import com.app.ralaunch.core.theme.OverlayColors
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -100,7 +101,7 @@ import com.app.ralaunch.core.navigation.navigateToSettings
 import com.app.ralaunch.core.platform.AppConstants
 import com.app.ralaunch.core.platform.android.provider.RaLaunchFileProvider
 import com.app.ralaunch.core.theme.AppThemeState
-import com.app.ralaunch.core.theme.RaLaunchTheme
+import com.app.ralaunch.core.theme.RaLaunchAppTheme
 import com.app.ralaunch.core.ui.BaseActivity
 import com.app.ralaunch.feature.announcement.ui.AnnouncementScreenWrapper
 import com.app.ralaunch.feature.controls.packs.ui.ControlStoreScreenWrapper
@@ -178,6 +179,12 @@ class MainActivityCompose : BaseActivity() {
         // 初始化全局主题状态（从 SettingsAccess 加载）
         initializeThemeState()
 
+        // Keep the cold-start window on the chosen theme (no wrong-theme flash next launch).
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(AppThemeState.themeMode, AppThemeState.darkThemeStyle) { mode, style -> mode to style }
+                .collect { (mode, style) -> themeManager.syncStartingWindowTheme(mode, style) }
+        }
+
         ErrorHandler.init(this)
         permissionManager = PermissionManagerServiceV1(this).apply { initialize() }
         registerUpdateDownloadReceiver()
@@ -185,13 +192,7 @@ class MainActivityCompose : BaseActivity() {
         // 设置纯 Compose UI
         setContent {
             KoinContext {
-                val themeMode by AppThemeState.themeMode.collectAsState()
-                val themeColor by AppThemeState.themeColor.collectAsState()
-
-                RaLaunchTheme(
-                    themeMode = themeMode,
-                    themeColor = themeColor
-                ) {
+                RaLaunchAppTheme {
                     MainScreenWrapper()
                 }
             }
@@ -274,6 +275,7 @@ class MainActivityCompose : BaseActivity() {
 
         AppThemeState.initializeState(
             themeMode = settings.themeMode,
+            darkThemeStyle = settings.darkThemeStyle,
             themeColor = settings.themeColor,
             backgroundType = settings.backgroundType,
             backgroundImagePath = settings.backgroundImagePath,
@@ -692,15 +694,15 @@ class MainActivityCompose : BaseActivity() {
                         playbackSpeed = videoSpeed,
                         modifier = Modifier.fillMaxSize()
                     )
-                    Box(
+                    if (backgroundType !is BackgroundType.None) Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
                                     colors = listOf(
-                                        Color.Black.copy(alpha = 0.15f),
+                                        OverlayColors.mediaScrim.copy(alpha = 0.15f),
                                         Color.Transparent,
-                                        Color.Black.copy(alpha = 0.35f)
+                                        OverlayColors.mediaScrim.copy(alpha = 0.35f)
                                     )
                                 )
                             )
@@ -910,7 +912,7 @@ private fun MissingPermissionComposeDialog(
             Text(
                 text = stringResource(R.string.main_permission_required_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         },
         text = {
@@ -952,7 +954,7 @@ private fun DeleteGameComposeDialog(
             Text(
                 text = stringResource(R.string.delete_game_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         },
         text = {
@@ -1032,7 +1034,7 @@ private fun AppUpdateComposeDialog(
             Text(
                 text = stringResource(R.string.main_update_dialog_title),
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
         },
         text = {

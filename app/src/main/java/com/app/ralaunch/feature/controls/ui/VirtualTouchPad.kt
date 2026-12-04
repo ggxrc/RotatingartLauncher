@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -140,7 +141,7 @@ class VirtualTouchPad(
         }
 
         textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = -0x1
+            color = DesignTokens.Overlay.ON_MEDIA.toInt()
             textSize = dpToPx(16f)
             textAlign = Paint.Align.CENTER
             alpha = (castedData.textOpacity * 255).toInt()

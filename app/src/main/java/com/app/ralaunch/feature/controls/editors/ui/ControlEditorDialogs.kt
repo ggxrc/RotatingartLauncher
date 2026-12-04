@@ -116,7 +116,7 @@ fun ExitConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
-        title = { Text(stringResource(R.string.editor_exit_title), fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.editor_exit_title), fontWeight = FontWeight.SemiBold) },
         text = { Text(stringResource(R.string.control_editor_unsaved_changes_exit_confirm)) },
         confirmButton = {
             Button(
@@ -187,7 +187,7 @@ fun JoystickKeyMappingDialog(
                 Text(
                     stringResource(R.string.editor_joystick_key_mapping),
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
 
                 Column(
@@ -326,7 +326,7 @@ fun EditorSettingsDialog(
                     Text(
                         stringResource(R.string.control_editor_settings),
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close))
@@ -524,7 +524,7 @@ fun TextureSelectorDialog(
                         Text(
                             stringResource(R.string.control_editor_custom_texture),
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(textureTypeName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                     }

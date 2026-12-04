@@ -6,10 +6,16 @@ import com.app.ralaunch.feature.steam.model.SteamCloudResult
 import com.app.ralaunch.feature.steam.model.SteamGame
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
@@ -101,10 +107,15 @@ class SteamCloudSync(
 
         // 先下载（失败不影响云端），再上传
         val backupDir = File(saveRoot, "SteamSyncBackup/${System.currentTimeMillis()}")
-        toDownload.forEach { download(it, backupDir) }
+        // Em paralelo: cada arquivo custa um RPC + uma requisição HTTP, e o Terraria tem um .map
+        // por mundo e personagem; em série a sincronia levava minutos.
+        parallel(toDownload) { download(it, backupDir) }
         val uploaded = if (toUpload.isNotEmpty()) upload(toUpload, remote) else 0
 
-        saveBase(scanLocal().associate { it.rel to it.sha })
+        // Sem reler/re-hashear todos os saves: o estado final já é conhecido
+        val newBase = local.mapValuesTo(HashMap()) { it.value.sha }
+        toDownload.forEach { newBase[it.rel] = it.sha }
+        saveBase(newBase)
         return SteamCloudResult.Success(toDownload.size, uploaded)
     }
 
@@ -163,17 +174,19 @@ class SteamCloudSync(
             appId, machineName, files.map(::fullName), emptyList(), clientId, 0L
         ).await()
 
-        var ok = true
-        var uploaded = 0
-        for (f in files) {
+        val results = parallel(files) { f ->
             try {
                 uploadOne(f, fullName(f), batch.batchID)
-                uploaded++
+                true
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.e(TAG, "上传失败 / Upload failed: ${f.rel}", e)
-                ok = false
+                false
             }
         }
+        val uploaded = results.count { it }
+        val ok = uploaded == files.size
         cloud.completeAppUploadBatch(appId, batch.batchID, if (ok) EResult.OK else EResult.Fail).await()
         check(ok) { "Some files failed to upload" }
         return uploaded
@@ -228,6 +241,12 @@ class SteamCloudSync(
 
     // ------------------------------------------------------------------ helpers
 
+    private suspend fun <T, R> parallel(items: List<T>, block: suspend (T) -> R): List<R> {
+        if (items.isEmpty()) return emptyList()
+        val permits = Semaphore(PARALLEL_TRANSFERS)
+        return coroutineScope { items.map { async { permits.withPermit { block(it) } } }.awaitAll() }
+    }
+
     private fun scanLocal(): List<Local> {
         val rootPath = saveRoot.canonicalFile.toPath()
         return game.localSaveDirs.map { File(saveRoot, it) }.filter { it.isDirectory }.flatMap { dir ->
@@ -275,6 +294,7 @@ class SteamCloudSync(
     private companion object {
         const val TAG = "SteamCloudSync"
         const val TIMEOUT_MS = 30_000
+        const val PARALLEL_TRANSFERS = 6
         const val USER_AGENT = "Valve/Steam HTTP Client 1.0"
     }
 }

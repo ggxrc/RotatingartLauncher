@@ -1,6 +1,7 @@
 package com.app.ralaunch.core.common
 
 import com.app.ralaunch.core.model.BackgroundType
+import com.app.ralaunch.core.model.DarkThemeStyle
 import com.app.ralaunch.core.model.AppSettings
 import com.app.ralaunch.core.model.KeyboardType
 import com.app.ralaunch.core.model.ThemeMode
@@ -38,6 +39,10 @@ object SettingsAccess {
     var themeMode: ThemeMode
         get() = settings.themeMode
         set(value) = update { themeMode = value }
+
+    var darkThemeStyle: DarkThemeStyle
+        get() = settings.darkThemeStyle
+        set(value) = update { darkThemeStyle = value }
 
     var themeColor: Int
         get() = settings.themeColor

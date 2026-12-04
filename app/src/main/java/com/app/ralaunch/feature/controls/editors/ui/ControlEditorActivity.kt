@@ -18,7 +18,7 @@ import androidx.compose.runtime.getValue
 import com.app.ralaunch.feature.controls.editors.ui.ControlEditorScreen
 import com.app.ralaunch.feature.controls.editors.vm.ControlEditorViewModel
 import com.app.ralaunch.core.theme.AppThemeState
-import com.app.ralaunch.core.theme.RaLaunchTheme
+import com.app.ralaunch.core.theme.RaLaunchAppTheme
 import com.app.ralaunch.feature.controls.packs.ControlPackManager
 import com.app.ralaunch.core.common.SettingsAccess
 import com.app.ralaunch.core.common.DynamicColorManager
@@ -116,9 +116,6 @@ class ControlEditorActivity : AppCompatActivity() {
             val isPaletteVisible by viewModel.isPaletteVisible.collectAsState()
             val pickImageRequest by viewModel.pickImageRequest.collectAsState()
             
-            // 获取主题状态
-            val themeMode by AppThemeState.themeMode.collectAsState()
-            val themeColor by AppThemeState.themeColor.collectAsState()
 
             // 监听图片选择请求
             LaunchedEffect(pickImageRequest) {
@@ -128,10 +125,7 @@ class ControlEditorActivity : AppCompatActivity() {
                 }
             }
 
-            RaLaunchTheme(
-                themeMode = themeMode,
-                themeColor = themeColor
-            ) {
+            RaLaunchAppTheme {
                 ControlEditorScreen(
                     viewModel = viewModel,
                     layout = layout,

@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.editors.ui
 
+import com.app.ralaunch.core.theme.OverlayColors
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -96,7 +97,7 @@ fun PropertyPanel(
                             .basicMarquee(),
                         text = stringResource(R.string.editor_edit_control_properties),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
                         maxLines = 1,
                         softWrap = false,
@@ -370,7 +371,7 @@ fun PropertySection(
             text = title,
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.secondary,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.SemiBold
         )
         content()
         HorizontalDivider(modifier = Modifier.padding(top = 8.dp).background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)))
@@ -433,6 +434,7 @@ fun PropertySlider(
             Text(valueLabel(value), style = MaterialTheme.typography.labelSmall)
         }
         Slider(
+            colors = com.app.ralaunch.core.ui.component.appSliderColors(),
             value = value,
             onValueChange = { rawValue ->
                 val snappedValue = normalizedStep?.let { step ->
@@ -476,6 +478,7 @@ fun MouseModeSettings() {
                 Text("$mouseSpeed%", style = MaterialTheme.typography.labelSmall)
             }
             Slider(
+                colors = com.app.ralaunch.core.ui.component.appSliderColors(),
                 value = (mouseSpeed - 60f) / 440f,
                 onValueChange = { 
                     mouseSpeed = (60 + (it * 440)).toInt()
@@ -501,6 +504,7 @@ fun MouseModeSettings() {
                 Text("${(rangeLeft * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
             }
             Slider(
+                colors = com.app.ralaunch.core.ui.component.appSliderColors(),
                 value = rangeLeft,
                 onValueChange = { 
                     rangeLeft = it
@@ -519,6 +523,7 @@ fun MouseModeSettings() {
                 Text("${(rangeTop * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
             }
             Slider(
+                colors = com.app.ralaunch.core.ui.component.appSliderColors(),
                 value = rangeTop,
                 onValueChange = { 
                     rangeTop = it
@@ -537,6 +542,7 @@ fun MouseModeSettings() {
                 Text("${(rangeRight * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
             }
             Slider(
+                colors = com.app.ralaunch.core.ui.component.appSliderColors(),
                 value = rangeRight,
                 onValueChange = { 
                     rangeRight = it
@@ -555,6 +561,7 @@ fun MouseModeSettings() {
                 Text("${(rangeBottom * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
             }
             Slider(
+                colors = com.app.ralaunch.core.ui.component.appSliderColors(),
                 value = rangeBottom,
                 onValueChange = { 
                     rangeBottom = it
@@ -625,7 +632,7 @@ fun ColorPickerRow(
                     .clip(RoundedCornerShape(6.dp))
                     .background(
                         androidx.compose.ui.graphics.Brush.linearGradient(
-                            colors = listOf(Color(0xFF404040), Color(0xFF606060))
+                            colors = listOf(OverlayColors.checkerDark, OverlayColors.checkerLight)
                         )
                     )
                     .clickable { showColorPicker = true }

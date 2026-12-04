@@ -1,5 +1,10 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.AppTokens
+import com.app.ralaunch.core.ui.component.surfaceFill
+import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
+import com.app.ralaunch.core.ui.component.appSecondaryButtonColors
+import com.app.ralaunch.core.ui.component.appSecondaryButtonBorder
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -195,6 +200,13 @@ private fun ControlLayoutScreen(
         // 双栏布局
         Row(modifier = Modifier.fillMaxSize()) {
             // 左侧：布局列表
+            Column(
+                modifier = Modifier
+                    .width(320.dp)
+                    .fillMaxHeight()
+                    .background(com.app.ralaunch.core.ui.component.surfaceFill())
+            ) {
+            com.app.ralaunch.core.ui.component.PageTitle(text = stringResource(R.string.main_control_layout))
             LayoutListPanel(
                 layouts = layouts,
                 selectedPackId = selectedPackId,
@@ -213,9 +225,10 @@ private fun ControlLayoutScreen(
                 onOpenStore = onOpenStore,
                 onImportClick = onImportClick,
                 modifier = Modifier
-                    .width(320.dp)
-                    .fillMaxHeight()
+                    .fillMaxWidth()
+                    .weight(1f)
             )
+            }
 
             // 分隔线
             VerticalDivider(
@@ -333,7 +346,7 @@ private fun LayoutListPanel(
         }
     }
 
-    Box(modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))) {
+    Box(modifier = modifier.background(surfaceFill())) {
         if (layouts.isEmpty()) {
             // 空状态
             Column(
@@ -346,29 +359,30 @@ private fun LayoutListPanel(
                 Icon(
                     Icons.Default.TouchApp,
                     null,
-                    modifier = Modifier.size(64.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    modifier = Modifier.size(32.dp),
+                    tint = AppTokens.colors.textMuted
                 )
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    stringResource(R.string.control_layout_empty_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stringResource(R.string.control_layout_empty_hint),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = AppTokens.colors.textSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(24.dp))
-                FilledTonalButton(onClick = onCreateClick) {
+                Button(onClick = onCreateClick, colors = appPrimaryButtonColors(), modifier = Modifier.width(240.dp).heightIn(min = com.app.ralaunch.core.ui.component.AppButtonHeight)) {
                     Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.control_new_layout_button))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onImportClick) {
+                OutlinedButton(onClick = onImportClick, colors = appSecondaryButtonColors(), border = appSecondaryButtonBorder(), modifier = Modifier.width(240.dp).heightIn(min = com.app.ralaunch.core.ui.component.AppButtonHeight)) {
                     Icon(Icons.Default.FileOpen, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.import_layout))
                 }
                 Spacer(modifier = Modifier.height(12.dp))
-                OutlinedButton(onClick = onOpenStore) {
+                OutlinedButton(onClick = onOpenStore, colors = appSecondaryButtonColors(), border = appSecondaryButtonBorder(), modifier = Modifier.width(240.dp).heightIn(min = com.app.ralaunch.core.ui.component.AppButtonHeight)) {
                     Icon(Icons.Default.Storefront, null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.pack_store))
@@ -461,6 +475,7 @@ private fun LayoutListItem(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
+        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, AppTokens.colors.accentPrimary) else null,
         color = when {
             isSelected -> MaterialTheme.colorScheme.primaryContainer
             isDefault -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
@@ -607,7 +622,7 @@ private fun LayoutDetailPanel(
     Box(
         modifier = modifier
             .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp)
+            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 24.dp)
     ) {
         AnimatedContent(
             targetState = layout,
@@ -660,7 +675,7 @@ private fun LayoutDetailPanel(
                                     Text(
                                         text = currentLayout.name,
                                         style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
@@ -829,14 +844,14 @@ private fun LayoutDetailPanel(
                         Icon(
                             Icons.Default.TouchApp,
                             null,
-                            modifier = Modifier.size(64.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                            modifier = Modifier.size(32.dp),
+                            tint = AppTokens.colors.textMuted
                         )
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = stringResource(R.string.control_layout_select_one),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = AppTokens.colors.textSecondary
                         )
                     }
                 }

@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.gog.ui.components
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -81,7 +82,7 @@ private fun GogGameDetailContent(
                         Icons.Default.SportsEsports,
                         contentDescription = null,
                         modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        tint = AppTokens.colors.textMuted
                     )
                 }
             }
@@ -93,7 +94,7 @@ private fun GogGameDetailContent(
         Text(
             text = game.title,
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -144,14 +145,14 @@ private fun GogGameDetailContent(
                 Icons.Default.Download,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = Color.White
+                tint = MaterialTheme.colorScheme.onPrimary
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
                 text = stringResource(R.string.gog_download_game),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onPrimary
             )
         }
 
@@ -161,7 +162,7 @@ private fun GogGameDetailContent(
         Text(
             text = stringResource(R.string.gog_download_game_modloader_hint),
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+            color = AppTokens.colors.textMuted,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
     }
@@ -178,13 +179,13 @@ private fun GogDetailEmptyState() {
                 Icons.Default.SportsEsports,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                tint = AppTokens.colors.textMuted
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.gog_select_game),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                color = AppTokens.colors.textMuted
             )
         }
     }

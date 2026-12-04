@@ -1,0 +1,2 @@
+    "themeMode": "DARK"
+    "darkThemeStyle": "AMOLED"

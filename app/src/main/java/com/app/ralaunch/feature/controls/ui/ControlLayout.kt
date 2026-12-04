@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -100,20 +101,20 @@ class ControlLayout : FrameLayout {
     private var mSnapTargetsY = intArrayOf()
 
     private val mSnapLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xCC00E5FF.toInt() // 青色，高对比度
+        color = DesignTokens.Overlay.SNAP_LINE.toInt() // 青色，高对比度
         strokeWidth = 1.5f
         style = Paint.Style.STROKE
         pathEffect = DashPathEffect(floatArrayOf(8f, 6f), 0f)
     }
 
     private val mGridPaint = Paint().apply {
-        color = 0x28FFFFFF
+        color = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 0x28)
         strokeWidth = 1f
         style = Paint.Style.STROKE
     }
 
     private val mCenterAxisPaint = Paint().apply {
-        color = 0x44FFFFFF
+        color = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 0x44)
         strokeWidth = 1.5f
         style = Paint.Style.STROKE
     }

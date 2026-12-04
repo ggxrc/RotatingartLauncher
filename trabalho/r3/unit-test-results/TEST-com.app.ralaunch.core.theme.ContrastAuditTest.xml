@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.theme.ContrastAuditTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-04T03:56:30.358Z" hostname="DESKTOP-SQMRIVC" time="0.014">
+  <properties/>
+  <testcase name="amoled canvas is pure black and dark canvas is not" classname="com.app.ralaunch.core.theme.ContrastAuditTest" time="0.0"/>
+  <testcase name="all token pairs meet WCAG AA in all three themes" classname="com.app.ralaunch.core.theme.ContrastAuditTest" time="0.007"/>
+  <testcase name="custom accent seeds keep AA contrast in every theme" classname="com.app.ralaunch.core.theme.ContrastAuditTest" time="0.007"/>
+  <testcase name="legacy default seed maps to the default palette" classname="com.app.ralaunch.core.theme.ContrastAuditTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.gog.ui.components
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -67,7 +68,7 @@ fun GogEmptyState(
                 Icons.Default.SportsEsports,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                tint = AppTokens.colors.textMuted
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(

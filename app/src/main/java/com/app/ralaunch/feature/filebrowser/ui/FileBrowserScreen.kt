@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.filebrowser.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -116,7 +117,7 @@ private fun FileBrowserTopBar(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = currentPath,
@@ -291,7 +292,7 @@ private fun FileDetailPanel(
                     Text(
                         text = selectedFile.name,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 3,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -336,13 +337,13 @@ private fun FileDetailPanel(
                         imageVector = Icons.Default.InsertDriveFile,
                         contentDescription = null,
                         modifier = Modifier.size(48.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f)
+                        tint = AppTokens.colors.textMuted
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = selectFilePromptText,
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        color = AppTokens.colors.textMuted
                     )
                 }
             }
@@ -553,7 +554,7 @@ private fun EmptyFileList() {
                 imageVector = Icons.Default.FolderOff,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                tint = AppTokens.colors.textMuted
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -591,7 +592,7 @@ private fun PermissionRequestContent(
             Text(
                 text = permissionRequiredText,
                 style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(

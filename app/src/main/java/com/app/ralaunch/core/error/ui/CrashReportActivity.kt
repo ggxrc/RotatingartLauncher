@@ -9,7 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import com.app.ralaunch.core.common.SettingsAccess
 import com.app.ralaunch.core.common.DynamicColorManager
-import com.app.ralaunch.core.theme.RaLaunchTheme
+import com.app.ralaunch.core.theme.RaLaunchAppTheme
 import com.app.ralaunch.core.common.util.DensityAdapter
 
 /**
@@ -78,7 +78,7 @@ class CrashReportActivity : ComponentActivity() {
         val errorDetails = intent.getStringExtra(EXTRA_ERROR_DETAILS)
 
         setContent {
-            RaLaunchTheme {
+            RaLaunchAppTheme {
                 CrashReportScreen(
                     errorDetails = errorDetails,
                     stackTrace = stackTrace,

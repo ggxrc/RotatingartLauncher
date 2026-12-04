@@ -1,7 +1,11 @@
 package com.app.ralaunch.feature.steam.model
 
-/** Steam Guard 挑战类型 */
-enum class SteamGuardType { DEVICE_CODE, EMAIL_CODE }
+/**
+ * Steam Guard 挑战类型。
+ * [DEVICE_CONFIRMATION]: aprovar o login no app Steam do celular; o código do autenticador
+ * continua aceito como alternativa enquanto a aprovação é aguardada.
+ */
+enum class SteamGuardType { DEVICE_CONFIRMATION, DEVICE_CODE, EMAIL_CODE }
 
 data class SteamGuardChallenge(val type: SteamGuardType, val emailHint: String?, val previousCodeWrong: Boolean)
 

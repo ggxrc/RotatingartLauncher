@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.logging.service.LogcatReaderTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-04T12:13:39.526Z" hostname="DESKTOP-SQMRIVC" time="0.014">
+  <properties/>
+  <testcase name="processLogLineWritesFirstPartyActivityTags" classname="com.app.ralaunch.core.logging.service.LogcatReaderTest" time="0.007"/>
+  <testcase name="processLogLineDropsExactSystemBlacklistTag" classname="com.app.ralaunch.core.logging.service.LogcatReaderTest" time="0.003"/>
+  <testcase name="buildCommandUsesVerbosePriorityWhenRequested" classname="com.app.ralaunch.core.logging.service.LogcatReaderTest" time="0.0"/>
+  <testcase name="tagBlacklistUsesExactMatchesSoActivityNamedAppTagsAreKept" classname="com.app.ralaunch.core.logging.service.LogcatReaderTest" time="0.001"/>
+  <testcase name="parseLineHandlesOptionalUidInThreadtimeOutput" classname="com.app.ralaunch.core.logging.service.LogcatReaderTest" time="0.0"/>
+  <testcase name="processLogLineParsesThreadtimeLinesWithPaddedTags" classname="com.app.ralaunch.core.logging.service.LogcatReaderTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

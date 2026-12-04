@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.sponsor.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
@@ -40,7 +41,7 @@ class SponsorWallView @JvmOverloads constructor(
     // 绘制相关
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = DesignTokens.Illustration.FALLBACK_TIER.toInt()
         textAlign = Paint.Align.CENTER
         typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
     }
@@ -210,9 +211,9 @@ class SponsorWallView @JvmOverloads constructor(
         }
         
         val color = try {
-            Color.parseColor(tier?.color ?: "#FFFFFF")
+            tier?.color?.let { Color.parseColor(it) } ?: DesignTokens.Illustration.FALLBACK_TIER.toInt()
         } catch (e: Exception) {
-            Color.WHITE
+            DesignTokens.Illustration.FALLBACK_TIER.toInt()
         }
         
         val (x, y) = calculatePosition(index, total, tierOrder)
@@ -411,7 +412,7 @@ class SponsorWallView @JvmOverloads constructor(
         
         if (node.tierOrder >= 60) {
             val shift = (sin(animationTime * 2) + 1f) / 2f
-            paint.color = blendColor(node.color, Color.WHITE, shift * 0.3f)
+            paint.color = blendColor(node.color, DesignTokens.Illustration.FALLBACK_TIER.toInt(), shift * 0.3f)
         } else {
             paint.color = node.color
         }
@@ -443,8 +444,8 @@ class SponsorWallView @JvmOverloads constructor(
             else -> 11f
         }
         
-        textPaint.color = Color.argb((255 * alpha).toInt(), 255, 255, 255)
-        textPaint.setShadowLayer(6f, 0f, 2f, Color.argb((200 * alpha).toInt(), 0, 0, 0))
+        textPaint.color = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, (255 * alpha).toInt())
+        textPaint.setShadowLayer(6f, 0f, 2f, DesignTokens.withAlpha(DesignTokens.Overlay.MEDIA_SCRIM, (200 * alpha).toInt()))
         
         val name = if (node.sponsor.name.length > 10 && node.tierOrder < 60) {
             node.sponsor.name.take(8) + "..."
@@ -484,7 +485,7 @@ class SponsorWallView @JvmOverloads constructor(
         
         val gradient = SweepGradient(
             node.x, node.y,
-            intArrayOf(Color.TRANSPARENT, node.color, Color.WHITE, node.color, Color.TRANSPARENT),
+            intArrayOf(Color.TRANSPARENT, node.color, DesignTokens.Illustration.FALLBACK_TIER.toInt(), node.color, Color.TRANSPARENT),
             floatArrayOf(0f, 0.2f, 0.5f, 0.8f, 1f)
         )
         ringPaint.shader = gradient
@@ -504,7 +505,7 @@ class SponsorWallView @JvmOverloads constructor(
         val crownY = node.y - size / 2f - 25f
         val crownSize = 15f
         
-        paint.color = Color.parseColor("#FFD700")
+        paint.color = DesignTokens.Illustration.GOLD.toInt()
         paint.style = Paint.Style.FILL
         
         val path = Path().apply {
@@ -520,7 +521,7 @@ class SponsorWallView @JvmOverloads constructor(
         canvas.drawPath(path, paint)
         
         val shimmer = (sin(animationTime * 4) + 1f) / 2f
-        paint.color = Color.argb((100 + 100 * shimmer).toInt(), 255, 215, 0)
+        paint.color = DesignTokens.withAlpha(DesignTokens.Illustration.GOLD, (100 + 100 * shimmer).toInt())
         canvas.drawCircle(node.x, crownY + crownSize * 0.5f, crownSize * 0.3f, paint)
     }
     

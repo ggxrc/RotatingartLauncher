@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" tests="17" skipped="0" failures="0" errors="0" timestamp="2026-12-04T11:55:20.437Z" hostname="DESKTOP-SQMRIVC" time="0.049">
+  <properties/>
+  <testcase name="monocle error log with unreadable timestamps trusts its first entry" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.02"/>
+  <testcase name="monocle error log with windows line endings is understood" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.004"/>
+  <testcase name="exception right before the end is a failure even in a long session" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.004"/>
+  <testcase name="exception without a stack trace is not a failure" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.002"/>
+  <testcase name="healthy console output is not a failure" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.001"/>
+  <testcase name="monocle error log with only old entries yields nothing" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.003"/>
+  <testcase name="time window works across midnight" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.001"/>
+  <testcase name="entry without an exception line falls back to its first text line" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.002"/>
+  <testcase name="monocle error log names the first failure of the session and lists the chain" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.002"/>
+  <testcase name="handled exception long before a normal exit is not a failure" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.002"/>
+  <testcase name="monocle error log ignores entries from earlier sessions" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.002"/>
+  <testcase name="short session that printed an exception is a failure and names the first exception" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.001"/>
+  <testcase name="runtime unhandled exception message is always a failure" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.0"/>
+  <testcase name="monocle error log without a header or entries yields nothing" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.0"/>
+  <testcase name="ansi color codes are removed from the excerpt" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.001"/>
+  <testcase name="unknown lifetime still reports an exception right before the end" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.001"/>
+  <testcase name="mono style unhandled exception names the exception on the next line" classname="com.app.ralaunch.core.error.service.SilentFailureEvidenceTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

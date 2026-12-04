@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.di.service.RuntimeManagerServiceV2Test" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T11:55:20.078Z" hostname="DESKTOP-SQMRIVC" time="0.276">
+  <properties/>
+  <testcase name="migrateLegacyInstallations moves legacy dotnet into versioned runtimes layout" classname="com.app.ralaunch.core.di.service.RuntimeManagerServiceV2Test" time="0.151"/>
+  <testcase name="getSelectedRuntime falls back to newest installed version" classname="com.app.ralaunch.core.di.service.RuntimeManagerServiceV2Test" time="0.048"/>
+  <testcase name="box64 discovery accepts versioned directories with contents" classname="com.app.ralaunch.core.di.service.RuntimeManagerServiceV2Test" time="0.014"/>
+  <testcase name="getInstalledRuntimes does not migrate legacy dotnet automatically" classname="com.app.ralaunch.core.di.service.RuntimeManagerServiceV2Test" time="0.023"/>
+  <testcase name="getSelectedRuntime respects persisted version when installed" classname="com.app.ralaunch.core.di.service.RuntimeManagerServiceV2Test" time="0.037"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

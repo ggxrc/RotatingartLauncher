@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.packs.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -164,7 +165,7 @@ private fun LandscapeLayout(
                 Text(
                     text = info.name,
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -286,7 +287,7 @@ private fun PortraitLayout(
             Text(
                 text = info.name,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -595,12 +596,12 @@ private fun NoPreviewPlaceholder(modifier: Modifier = Modifier) {
                 imageVector = Icons.Default.Image,
                 contentDescription = null,
                 modifier = Modifier.size(64.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                tint = AppTokens.colors.textMuted
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.pack_no_preview),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = AppTokens.colors.textMuted,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
             )

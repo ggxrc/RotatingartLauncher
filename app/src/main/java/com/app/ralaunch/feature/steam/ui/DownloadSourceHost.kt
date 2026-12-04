@@ -5,7 +5,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.graphics.Color
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,12 +32,34 @@ fun DownloadSourceHost(
 ) {
     var steam by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        // Source switch: one segmented control, the selected side in the accent container
+        // with a check mark (design.md §8 "selecionado").
+        val colors = AppTokens.colors
+        val segmentColors = SegmentedButtonDefaults.colors(
+            activeContainerColor = colors.accentContainer,
+            activeContentColor = colors.accentOnContainer,
+            activeBorderColor = colors.accentPrimary,
+            inactiveContainerColor = Color.Transparent,
+            inactiveContentColor = colors.textPrimary,
+            inactiveBorderColor = colors.borderStrong
+        )
+        com.app.ralaunch.core.ui.component.PageTitle(
+            text = androidx.compose.ui.res.stringResource(com.app.ralaunch.R.string.main_download)
+        )
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .padding(start = 24.dp, end = 24.dp, bottom = 12.dp)
+                .widthIn(max = 360.dp)
         ) {
-            FilterChip(selected = !steam, onClick = { steam = false }, label = { Text("GOG") })
-            FilterChip(selected = steam, onClick = { steam = true }, label = { Text("Steam") })
+            listOf("GOG", "Steam").forEachIndexed { index, label ->
+                SegmentedButton(
+                    selected = (index == 1) == steam,
+                    onClick = { steam = index == 1 },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = 2),
+                    colors = segmentColors,
+                    label = { Text(label) }
+                )
+            }
         }
         if (steam) {
             SteamScreenWrapper(onNavigateToImport = onNavigateToImport)

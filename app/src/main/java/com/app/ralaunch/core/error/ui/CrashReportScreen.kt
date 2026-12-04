@@ -270,7 +270,7 @@ private fun ErrorHeaderCard(info: ParsedErrorInfo) {
                     Text(
                         text = stringResource(R.string.crash_app_stopped),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.error
                     )
                     Text(
@@ -319,7 +319,7 @@ private fun ErrorHeaderCard(info: ParsedErrorInfo) {
                     Text(
                         text = code,
                         style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
                         color = if (code != "0") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary
                     )
@@ -401,7 +401,7 @@ private fun LogSection(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = color
             )
         }

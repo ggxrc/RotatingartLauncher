@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import com.app.ralaunch.core.logging.AppLog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -210,7 +211,7 @@ private fun VirtualKey(
             .height(26.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(
-                if (isPressed) MaterialTheme.colorScheme.outline else Color.White
+                if (isPressed) MaterialTheme.colorScheme.outline else AppTokens.colors.bgElevated
             )
             .pointerInput(keyCode) {
                 detectTapGestures(
@@ -256,7 +257,7 @@ private fun VirtualMouseKey(
             .height(26.dp)
             .clip(RoundedCornerShape(4.dp))
             .background(
-                if (isPressed) MaterialTheme.colorScheme.outline else Color.White
+                if (isPressed) MaterialTheme.colorScheme.outline else AppTokens.colors.bgElevated
             )
             .pointerInput(mouseButton) {
                 detectTapGestures(

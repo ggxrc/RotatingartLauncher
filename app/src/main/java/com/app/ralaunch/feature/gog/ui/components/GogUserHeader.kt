@@ -74,7 +74,7 @@ fun GogUserHeader(
                 Text(
                     text = username,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = email.ifEmpty { stringResource(R.string.gog_logged_in) },

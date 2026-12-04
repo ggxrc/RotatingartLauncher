@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -56,6 +57,9 @@ import com.app.ralaunch.feature.announcement.AnnouncementUiEvent
 import com.app.ralaunch.feature.announcement.AnnouncementUiState
 import com.app.ralaunch.feature.announcement.vm.AnnouncementViewModel
 import com.app.ralaunch.core.ui.component.GlassSurface
+import com.app.ralaunch.core.ui.component.EmptyState
+import com.app.ralaunch.core.ui.component.ErrorState
+import androidx.compose.material.icons.outlined.Campaign
 import dev.jeziellago.compose.markdowntext.MarkdownText
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -87,7 +91,7 @@ fun AnnouncementScreenWrapper() {
                     viewModel.onEvent(AnnouncementUiEvent.SelectAnnouncement(announcementId))
                 },
                 modifier = Modifier
-                    .weight(0.38f)
+                    .width(320.dp)
                     .fillMaxHeight()
             )
 
@@ -143,30 +147,20 @@ private fun AnnouncementListPane(
                 .fillMaxSize()
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = stringResource(R.string.main_announcements),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                if (uiState.announcements.isNotEmpty()) {
-                    Text(
-                        text = uiState.announcements.size.toString(),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider()
+            com.app.ralaunch.core.ui.component.PageTitle(
+                text = stringResource(R.string.main_announcements),
+                // the column already pads 16 dp; 8 more puts the title on the shared 24 dp line
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, top = 16.dp, bottom = 12.dp),
+                trailing = if (uiState.announcements.isNotEmpty()) {
+                    {
+                        Text(
+                            text = uiState.announcements.size.toString(),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                } else null
+            )
 
             PullToRefreshBox(
                 modifier = Modifier
@@ -187,11 +181,14 @@ private fun AnnouncementListPane(
                     }
 
                     !uiState.loadErrorMessage.isNullOrBlank() && uiState.announcements.isEmpty() -> {
-                        AnnouncementMessageState(
-                            message = uiState.loadErrorMessage,
-                            actionText = stringResource(R.string.retry),
-                            onAction = onRetry
-                        )
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            ErrorState(
+                                title = stringResource(R.string.announcement_error_title),
+                                message = stringResource(R.string.error_check_connection),
+                                actionLabel = stringResource(R.string.retry),
+                                onAction = onRetry
+                            )
+                        }
                     }
 
                     uiState.announcements.isEmpty() -> {
@@ -238,6 +235,7 @@ private fun AnnouncementListItem(
             .clip(cardShape)
             .clickable(onClick = onClick),
         shape = cardShape,
+        border = if (isSelected) androidx.compose.foundation.BorderStroke(2.dp, com.app.ralaunch.core.theme.AppTokens.colors.accentPrimary) else null,
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
@@ -282,16 +280,16 @@ private fun AnnouncementDetailPane(
     onRetryMarkdown: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    GlassSurface(
-        modifier = modifier,
-        shape = RoundedCornerShape(0.dp),
-        showBorder = false
-    ) {
+    Box(modifier = modifier) {
         val selectedAnnouncement = uiState.selectedAnnouncement
         if (selectedAnnouncement == null) {
-            AnnouncementMessageState(
-                modifier = Modifier.fillMaxSize(),
-                message = if (uiState.announcements.isEmpty()) {
+            EmptyState(
+                icon = Icons.Outlined.Campaign,
+                modifier = Modifier.align(Alignment.Center),
+                // On a load error the list pane explains it; here only say what this pane is for.
+                message = if (!uiState.loadErrorMessage.isNullOrBlank()) {
+                    stringResource(R.string.announcement_detail_hint)
+                } else if (uiState.announcements.isEmpty()) {
                     stringResource(R.string.announcement_empty)
                 } else {
                     stringResource(R.string.announcement_no_content)

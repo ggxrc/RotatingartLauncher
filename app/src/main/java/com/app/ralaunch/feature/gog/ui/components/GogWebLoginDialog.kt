@@ -2,6 +2,8 @@ package com.app.ralaunch.feature.gog.ui.components
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import android.webkit.*
 import androidx.compose.foundation.background
@@ -18,6 +20,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
+import com.app.ralaunch.core.theme.AppTokens
+import com.app.ralaunch.core.ui.component.ErrorState
 import com.app.ralaunch.R
 import com.app.ralaunch.feature.gog.data.GogConstants
 import com.app.ralaunch.core.logging.AppLog
@@ -37,6 +43,10 @@ fun GogEmbeddedWebLogin(
     var isLoading by remember { mutableStateOf(true) }
     var currentUrl by remember { mutableStateOf("") }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    // Main-frame load failure (offline, DNS…): shown as the app's own error state instead of
+    // the browser's unstyled error page.
+    var loadFailed by remember { mutableStateOf(false) }
+    val darkTheme = AppTokens.colors.isDark
 
     // 构建 OAuth 授权 URL
     val authUrl = remember {
@@ -53,10 +63,10 @@ fun GogEmbeddedWebLogin(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(AppTokens.colors.bgCanvas)
     ) {
         // 加载指示器
-        if (isLoading) {
+        if (isLoading && !loadFailed) {
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.primary
@@ -69,8 +79,11 @@ fun GogEmbeddedWebLogin(
                 .fillMaxSize()
                 .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp))
         ) {
+            key(darkTheme) {
             GogLoginWebView(
                 authUrl = authUrl,
+                darkTheme = darkTheme,
+                canvasColor = AppTokens.colors.bgCanvas.toArgb(),
                 onWebViewCreated = { webView = it },
                 onPageStarted = { url ->
                     isLoading = true
@@ -87,8 +100,32 @@ fun GogEmbeddedWebLogin(
                 onError = { error ->
                     AppLog.e("GogWebLogin", "登录错误: $error")
                     onLoginFailed(error)
+                },
+                onLoadFailed = { description ->
+                    AppLog.e("GogWebLogin", "页面加载失败: $description")
+                    isLoading = false
+                    loadFailed = true
                 }
             )
+            }
+            if (loadFailed) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(AppTokens.colors.bgCanvas),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ErrorState(
+                        title = stringResource(R.string.gog_login_unavailable_title),
+                        message = stringResource(R.string.error_check_connection),
+                        actionLabel = stringResource(R.string.retry),
+                        onAction = {
+                            loadFailed = false
+                            webView?.loadUrl(authUrl)
+                        }
+                    )
+                }
+            }
         }
     }
 }
@@ -100,15 +137,26 @@ fun GogEmbeddedWebLogin(
 @Composable
 private fun GogLoginWebView(
     authUrl: String,
+    darkTheme: Boolean,
+    canvasColor: Int,
     onWebViewCreated: (WebView) -> Unit,
     onPageStarted: (String) -> Unit,
     onPageFinished: (String) -> Unit,
     onAuthCodeReceived: (String) -> Unit,
-    onError: (String) -> Unit
+    onError: (String) -> Unit,
+    onLoadFailed: (String) -> Unit
 ) {
     AndroidView(
         factory = { ctx ->
-            WebView(ctx).apply {
+            // A dark context theme lets the WebView darken pages that have no dark style of their
+            // own (algorithmic darkening, API 33+; force-dark on API 29–32).
+            val webCtx = if (darkTheme) {
+                ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_NoActionBar)
+            } else {
+                ContextThemeWrapper(ctx, android.R.style.Theme_DeviceDefault_Light_NoActionBar)
+            }
+            WebView(webCtx).apply {
+                setBackgroundColor(canvasColor)
                 layoutParams = ViewGroup.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -125,6 +173,12 @@ private fun GogLoginWebView(
                     setSupportZoom(true)
                     userAgentString = "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
                     mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        isAlgorithmicDarkeningAllowed = darkTheme
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        @Suppress("DEPRECATION")
+                        forceDark = if (darkTheme) WebSettings.FORCE_DARK_ON else WebSettings.FORCE_DARK_OFF
+                    }
                 }
 
                 val cookieManager = CookieManager.getInstance()
@@ -175,7 +229,7 @@ private fun GogLoginWebView(
                         if (request?.isForMainFrame == true) {
                             val description = error?.description?.toString()
                                 ?: context.getString(R.string.common_unknown_error)
-                            onError(context.getString(R.string.gog_login_error, description))
+                            onLoadFailed(description)
                         }
                     }
                 }

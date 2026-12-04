@@ -1,5 +1,12 @@
 package com.app.ralaunch.feature.installer.ui
 
+import com.app.ralaunch.core.theme.AppTokens
+import com.app.ralaunch.core.theme.AppRadius
+import com.app.ralaunch.core.ui.component.AppCard
+import com.app.ralaunch.core.ui.component.surfaceFill
+import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.draw.shadow
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.*
 import androidx.compose.foundation.Image
@@ -22,6 +29,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -95,15 +103,14 @@ private fun ModernImportScreen(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
-            horizontalArrangement = Arrangement.spacedBy(32.dp)
+                .padding(start = 24.dp, top = 16.dp, end = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp) // design.md §5 gutter
         ) {
             // ===== 左侧面板 - 引导信息 =====
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .padding(end = 16.dp)
             ) {
                 AnimatedContent(
                     targetState = isImporting,
@@ -123,12 +130,10 @@ private fun ModernImportScreen(
                     } else {
                         Column(modifier = Modifier.fillMaxSize()) {
                             // 上部：标题
-                            Text(
-                                text = stringResource(R.string.import_new_game_title),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(bottom = 12.dp)
+                            // the screen already pads 24 dp, so the title sits on the shared 24 dp line
+                            com.app.ralaunch.core.ui.component.PageTitle(
+                                text = stringResource(R.string.main_import_game),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp)
                             )
 
                             // 检测结果（选择文件后显示）
@@ -167,12 +172,12 @@ private fun ModernImportScreen(
                                             Text(
                                                 text = displayLabel,
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                             Text(
                                                 text = displayName ?: "",
                                                 style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold,
+                                                fontWeight = FontWeight.SemiBold,
                                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                                             )
                                         }
@@ -186,7 +191,7 @@ private fun ModernImportScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .verticalScroll(guideScrollState),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
                                 // Step 1: 购买游戏
                                 ImportGuideSection(
@@ -209,7 +214,9 @@ private fun ModernImportScreen(
                                         stringResource(R.string.import_guide_step2_item3),
                                         stringResource(R.string.import_guide_step2_item4)
                                     ),
-                                    imageResId = R.drawable.guide_gog_download
+                                    imageResId = R.drawable.guide_gog_download,
+                                    // the GOG download panel only: no page background around it
+                                    imageCrop = androidx.compose.ui.geometry.Rect(0.0625f, 0.351f, 0.9677f, 1f)
                                 )
 
                                 // Step 3: 模组加载器（可选）
@@ -225,7 +232,9 @@ private fun ModernImportScreen(
                                         stringResource(R.string.import_guide_step3_item5),
                                         stringResource(R.string.import_guide_step3_item6)
                                     ),
-                                    imageResId = R.drawable.guide_tmodloader_download
+                                    imageResId = R.drawable.guide_tmodloader_download,
+                                    // the release's asset list, inside the page border
+                                    imageCrop = androidx.compose.ui.geometry.Rect(0.02f, 0.42f, 0.94f, 0.885f)
                                 )
 
                                 // Step 4: 导入到启动器
@@ -240,6 +249,8 @@ private fun ModernImportScreen(
                                         stringResource(R.string.import_guide_step4_item5)
                                     )
                                 )
+                                // the page's bottom margin lives inside the scroll, so content scrolls to the edge
+                                Spacer(modifier = Modifier.height(8.dp))
                             }
                         }
                     }
@@ -247,11 +258,13 @@ private fun ModernImportScreen(
             }
 
             // ===== 右侧面板 - 操作区域 =====
+            // Top-aligned with the first guide card (title line 28 dp + 12 dp gap).
             Column(
                 modifier = Modifier
                     .weight(1.2f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.Center
+                    .fillMaxHeight()
+                    .padding(top = 38.dp), // headlineSmall line (26) + PageTitle bottom (12)
+                verticalArrangement = Arrangement.Top
             ) {
                 // 游戏文件卡片
                 ModernFileCard(
@@ -325,12 +338,10 @@ private fun ModernImportScreen(
                     onClick = onStartImport,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(56.dp),
+                        .height(48.dp),
                     enabled = !isImporting && hasFiles,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
+                    shape = AppRadius.pill,
+                    colors = appPrimaryButtonColors()
                 ) {
                     if (isImporting) {
                         CircularProgressIndicator(
@@ -375,8 +386,9 @@ private fun ImportProgressPanel(
 
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = AppRadius.lg,
+        color = surfaceFill(),
+        border = if (AppTokens.colors.usesHairlineElevation) BorderStroke(1.dp, AppTokens.colors.borderSubtle) else null,
         tonalElevation = 2.dp
     ) {
         Column(
@@ -387,7 +399,7 @@ private fun ImportProgressPanel(
             Text(
                 text = stringResource(R.string.import_progress_title),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -411,7 +423,7 @@ private fun ImportProgressPanel(
                         Text(
                             text = "$progress%",
                             style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -454,7 +466,7 @@ private fun FeatureItem(
             imageVector = icon,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.primary
+            tint = AppTokens.colors.textSecondary
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
@@ -479,65 +491,51 @@ private fun ModernFileCard(
     enabled: Boolean,
     badge: String? = null
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val tokens = AppTokens.colors
 
+    // Card (design.md §8.4): bg.surface, radius lg, level 1 (shadow in Light, hairline in dark
+    // themes); selected = 2 dp accent border.
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
             .then(
-                if (isSelected) {
-                    Modifier.border(
-                        width = 2.dp,
-                        color = primaryColor,
-                        shape = RoundedCornerShape(20.dp)
-                    )
-                } else {
-                    Modifier
-                }
+                if (!tokens.usesHairlineElevation) {
+                    Modifier.shadow(3.dp, AppRadius.lg, clip = false,
+                        ambientColor = tokens.textPrimary.copy(alpha = 0.10f),
+                        spotColor = tokens.textPrimary.copy(alpha = 0.16f))
+                } else Modifier
             )
+            .clip(AppRadius.lg)
             .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        },
-        tonalElevation = if (isSelected) 2.dp else 0.dp
+        shape = AppRadius.lg,
+        color = surfaceFill(),
+        border = when {
+            isSelected -> BorderStroke(2.dp, tokens.accentPrimary)
+            tokens.usesHairlineElevation -> BorderStroke(1.dp, tokens.borderSubtle)
+            else -> null
+        }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 图标
             Box(
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(40.dp)
                     .clip(RoundedCornerShape(16.dp))
                     .background(
-                        if (isSelected) {
-                            primaryColor.copy(alpha = 0.15f)
-                        } else if (isPrimary) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.secondaryContainer
-                        }
+                        if (isSelected) tokens.accentContainer else tokens.bgSunken
                     ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isSelected) Icons.Default.CheckCircle else icon,
                     contentDescription = null,
-                    modifier = Modifier.size(28.dp),
-                    tint = if (isSelected) {
-                        primaryColor
-                    } else if (isPrimary) {
-                        MaterialTheme.colorScheme.onPrimaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    }
+                    modifier = Modifier.size(22.dp),
+                    tint = if (isSelected) tokens.accentOnContainer else tokens.textSecondary
                 )
             }
 
@@ -556,7 +554,7 @@ private fun ModernFileCard(
                     badge?.let {
                         Spacer(modifier = Modifier.width(8.dp))
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = AppRadius.pill,
                             color = MaterialTheme.colorScheme.tertiaryContainer
                         ) {
                             Text(
@@ -576,7 +574,7 @@ private fun ModernFileCard(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -586,7 +584,7 @@ private fun ModernFileCard(
                 imageVector = Icons.Default.ChevronRight,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                tint = AppTokens.colors.textMuted
             )
         }
     }
@@ -600,20 +598,18 @@ private fun ImportGuideSection(
     title: String,
     icon: ImageVector,
     steps: List<String>,
-    @DrawableRes imageResId: Int? = null
+    @DrawableRes imageResId: Int? = null,
+    /** Region of the screenshot the step refers to, as fractions (l, t, r, b) of the image. */
+    imageCrop: androidx.compose.ui.geometry.Rect? = null
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
-                    tint = MaterialTheme.colorScheme.primary
+                    tint = AppTokens.colors.textSecondary
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -646,8 +642,8 @@ private fun ImportGuideSection(
                         Text(
                             text = "${stepNumber}.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold,
+                            color = AppTokens.colors.textSecondary,
+                            fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.width(18.dp)
                         )
                         Text(
@@ -663,12 +659,29 @@ private fun ImportGuideSection(
             // 可选参考截图
             if (imageResId != null) {
                 Spacer(modifier = Modifier.height(8.dp))
+                // Third-party screenshot, framed as media (design.md §8.4): cropped to the part
+                // the step refers to (the installer list at the bottom), hairline frame, radius md.
+                val bitmap = androidx.compose.ui.graphics.ImageBitmap.imageResource(id = imageResId)
+                val painter = remember(bitmap, imageCrop) {
+                    val crop = imageCrop ?: androidx.compose.ui.geometry.Rect(0f, 0f, 1f, 1f)
+                    val left = (crop.left * bitmap.width).toInt()
+                    val top = (crop.top * bitmap.height).toInt()
+                    androidx.compose.ui.graphics.painter.BitmapPainter(
+                        bitmap,
+                        srcOffset = androidx.compose.ui.unit.IntOffset(left, top),
+                        srcSize = androidx.compose.ui.unit.IntSize(
+                            (crop.right * bitmap.width).toInt() - left,
+                            (crop.bottom * bitmap.height).toInt() - top
+                        )
+                    )
+                }
                 Image(
-                    painter = painterResource(id = imageResId),
+                    painter = painter,
                     contentDescription = stringResource(R.string.import_reference_screenshot),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp)),
+                        .clip(com.app.ralaunch.core.theme.AppRadius.md)
+                        .border(1.dp, AppTokens.colors.borderSubtle, com.app.ralaunch.core.theme.AppRadius.md),
                     contentScale = ContentScale.FillWidth
                 )
             }

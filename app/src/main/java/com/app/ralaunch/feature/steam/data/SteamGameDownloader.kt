@@ -63,7 +63,13 @@ class SteamGameDownloader(private val session: SteamSession) {
         }
 
         try {
-            DepotDownloader(client, session.licenses, false, false, 8).use { dd ->
+            // Os defaults (8 downloads, 1 escritor de arquivo) deixam o download lento: o destino é
+            // armazenamento compartilhado (FUSE), onde a escrita serial vira o gargalo.
+            val cores = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+            DepotDownloader(
+                client, session.licenses, false, false,
+                MAX_DOWNLOADS, cores, MAX_FILE_WRITES
+            ).use { dd ->
                 downloader = dd
                 dd.addListener(listener)
                 dd.add(
@@ -101,5 +107,7 @@ class SteamGameDownloader(private val session: SteamSession) {
 
     private companion object {
         const val TAG = "SteamGameDownloader"
+        const val MAX_DOWNLOADS = 24
+        const val MAX_FILE_WRITES = 4
     }
 }

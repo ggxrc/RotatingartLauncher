@@ -46,7 +46,7 @@ fun LanguageSelectDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(titleText, fontWeight = FontWeight.Bold)
+            Text(titleText, fontWeight = FontWeight.SemiBold)
         },
         text = {
             LazyColumn(
@@ -78,7 +78,7 @@ fun LanguageSelectDialog(
                                 Text(
                                     text = lang.nativeName,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                                 )
                                 Text(
                                     text = lang.name,
@@ -159,7 +159,7 @@ fun RendererSelectDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(max = 600.dp),
         title = {
-            Text(titleText, fontWeight = FontWeight.Bold)
+            Text(titleText, fontWeight = FontWeight.SemiBold)
         },
         text = {
             LazyVerticalGrid(
@@ -244,7 +244,7 @@ fun DotNetRuntimeSelectDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(max = 600.dp),
         title = {
-            Text(titleText, fontWeight = FontWeight.Bold)
+            Text(titleText, fontWeight = FontWeight.SemiBold)
         },
         text = {
             Column(
@@ -335,7 +335,7 @@ fun LicenseDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(titleText, fontWeight = FontWeight.Bold)
+            Text(titleText, fontWeight = FontWeight.SemiBold)
         },
         text = {
             LazyColumn(
@@ -354,7 +354,7 @@ fun LicenseDialog(
                             Text(
                                 text = license.name,
                                 style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = license.license,

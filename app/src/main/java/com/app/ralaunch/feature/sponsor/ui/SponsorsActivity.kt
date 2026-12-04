@@ -10,7 +10,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
-import com.app.ralaunch.core.theme.RaLaunchTheme
+import com.app.ralaunch.core.theme.RaLaunchAppTheme
 import com.app.ralaunch.core.common.util.LocaleManager
 
 /**
@@ -37,7 +37,7 @@ class SponsorsActivity : ComponentActivity() {
         }
         
         setContent {
-            RaLaunchTheme {
+            RaLaunchAppTheme {
                 SponsorsScreen(onBack = { finish() })
             }
         }

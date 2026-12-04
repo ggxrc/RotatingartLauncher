@@ -19,7 +19,7 @@ class DynamicColorManager private constructor() {
 
     companion object {
         private const val TAG = "DynamicColorManager"
-        private const val DEFAULT_COLOR = 0xFF6750A4.toInt()
+        private const val DEFAULT_COLOR = com.app.ralaunch.core.theme.DesignTokens.DEFAULT_ACCENT_SEED
 
         @Volatile
         private var instance: DynamicColorManager? = null

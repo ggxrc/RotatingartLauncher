@@ -34,7 +34,20 @@ fun GogScreen(
     onDismissError: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    Box(modifier = modifier.fillMaxSize()) {
+    // The error banner is part of the layout (not an overlay) so it never covers page content.
+    Column(modifier = modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = !uiState.error.isNullOrBlank(),
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically()
+        ) {
+            GogErrorBanner(
+                message = uiState.error.orEmpty(),
+                onDismiss = onDismissError,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+    Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
         AnimatedContent(
             targetState = uiState.isLoggedIn,
             transitionSpec = {
@@ -60,37 +73,25 @@ fun GogScreen(
         }
 
         // 加载覆盖层
-        AnimatedVisibility(
+        androidx.compose.animation.AnimatedVisibility(
             visible = uiState.isLoading && uiState.isLoggedIn,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
             GogLoadingOverlay(message = uiState.loadingMessage)
         }
-
-        AnimatedVisibility(
-            visible = !uiState.error.isNullOrBlank(),
-            enter = fadeIn(),
-            exit = fadeOut(),
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(16.dp)
-        ) {
-            GogErrorBanner(
-                message = uiState.error.orEmpty(),
-                onDismiss = onDismissError
-            )
-        }
+    }
     }
 }
 
 @Composable
 private fun GogErrorBanner(
     message: String,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = MaterialTheme.colorScheme.onErrorContainer,

@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -114,19 +115,19 @@ class VirtualButton(
     private fun initPaints() {
         if (castedData.mode == ControlData.Button.Mode.GAMEPAD) {
             mBackgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x7D7D7D7D // 半透明灰色
+                color = DesignTokens.withAlpha(DesignTokens.Overlay.JOYSTICK_KNOB_DARK, 0x7D) // 半透明灰色
                 style = Paint.Style.FILL
                 alpha = (castedData.opacity * 255).toInt()
             }
 
             mStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x00000000 // 透明
+                color = android.graphics.Color.TRANSPARENT // 透明
                 style = Paint.Style.STROKE
                 strokeWidth = 0f
             }
 
             mTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = 0x7DFFFFFF // 半透明白色（文字）
+                color = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 0x7D) // 半透明白色（文字）
                 typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.CENTER
                 alpha = (castedData.textOpacity * 255).toInt()
@@ -147,7 +148,7 @@ class VirtualButton(
             }
 
             mTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = -0x1
+                color = DesignTokens.Overlay.ON_MEDIA.toInt()
                 textSize = dpToPx(16f)
                 textAlign = Paint.Align.CENTER
                 alpha = (castedData.textOpacity * 255).toInt()
@@ -330,7 +331,7 @@ class VirtualButton(
         // 如果用户设置了非透明的边框颜色，则使用用户设置的；否则自动计算
         val userStrokeColor = castedData.strokeColor
         val hasUserStrokeColor = (userStrokeColor ushr 24) > 0 // alpha > 0
-        val strokeColorValue = if (hasUserStrokeColor) userStrokeColor else (if (isDarkTheme) Color.WHITE else Color.BLACK)
+        val strokeColorValue = if (hasUserStrokeColor) userStrokeColor else (if (isDarkTheme) DesignTokens.Overlay.ON_MEDIA.toInt() else DesignTokens.Overlay.MEDIA_SCRIM.toInt())
         // 使用用户设置的文本颜色
         val textColorValue = castedData.textColor
 
@@ -445,7 +446,7 @@ class VirtualButton(
 
                             // 绘制内层核心
                             mCorePaint.set(mBackgroundPaint)
-                            mCorePaint.color = if (mIsPressed || mIsToggled) -0x1 else -0x828283
+                            mCorePaint.color = if (mIsPressed || mIsToggled) DesignTokens.Overlay.ON_MEDIA.toInt() else DesignTokens.Overlay.JOYSTICK_KNOB_DARK.toInt()
                             mCorePaint.alpha = (castedData.opacity * 255).toInt()
                             canvas.drawCircle(centerXDraw, centerYDraw, innerRadius, mCorePaint)
                         }

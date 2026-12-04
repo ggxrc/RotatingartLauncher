@@ -1,5 +1,11 @@
 package com.app.ralaunch.feature.main.ui
 
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.shadow
+import com.app.ralaunch.core.ui.component.rememberReduceMotion
+import com.app.ralaunch.core.ui.component.surfaceFill
+import com.app.ralaunch.core.theme.AppRadius
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -11,6 +17,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,129 +58,86 @@ fun GameCard(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val extendedColors = RaLaunchTheme.extendedColors
-    val cardShape = RoundedCornerShape(14.dp)
-    val glowRadius = 10.dp
-    val glowPadding = 4.dp
+    val colors = AppTokens.colors
+    val reduceMotion = rememberReduceMotion()
+    val cardShape = AppRadius.lg
 
-    // 弹性缩放动画
     val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.95f
-            isSelected -> 1.0f
-            else -> 1f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        targetValue = if (isPressed && !reduceMotion) 0.97f else 1f,
+        animationSpec = tween(if (reduceMotion) 0 else 120),
         label = "scale"
     )
-
-    // 背景色动画
-    val backgroundColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.5f)
-        },
-        animationSpec = tween(300),
-        label = "backgroundColor"
-    )
-
-    // 边框色动画
     val borderColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            primaryColor.copy(alpha = 0.6f)
-        } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
+        targetValue = when {
+            isSelected -> colors.accentPrimary
+            colors.usesHairlineElevation -> colors.borderSubtle
+            else -> Color.Transparent
         },
-        animationSpec = tween(300),
+        animationSpec = tween(if (reduceMotion) 0 else 160),
         label = "borderColor"
-    )
-
-    // 发光强度动画
-    val glowAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.45f else 0f,
-        animationSpec = tween(400),
-        label = "glowAlpha"
     )
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(glowPadding)
             .scale(scale)
-            // 外发光效果（在卡片外围绘制柔和光晕）
-            .drawBehind {
-                if (glowAlpha > 0f) {
-                    val glowRadiusPx = glowRadius.toPx()
-                    drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = glowAlpha * 0.6f),
-                                primaryColor.copy(alpha = glowAlpha * 0.2f),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = size.maxDimension / 2f + glowRadiusPx
-                        ),
-                        topLeft = Offset(-glowRadiusPx, -glowRadiusPx),
-                        size = Size(size.width + glowRadiusPx * 2, size.height + glowRadiusPx * 2),
-                        cornerRadius = CornerRadius(glowRadiusPx + 14.dp.toPx())
-                    )
-                }
-            }
-            .clip(cardShape)
-            .background(backgroundColor)
-            .border(
-                width = if (isSelected) 1.5.dp else 0.5.dp,
-                brush = if (isSelected) {
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            primaryColor.copy(alpha = 0.7f),
-                            primaryColor.copy(alpha = 0.3f)
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        colors = listOf(borderColor, borderColor)
-                    )
-                },
-                shape = cardShape
+            .then(
+                if (!colors.usesHairlineElevation) Modifier.shadow(1.dp, cardShape, clip = false,
+                    ambientColor = colors.textPrimary.copy(alpha = 0.08f),
+                    spotColor = colors.textPrimary.copy(alpha = 0.08f)) else Modifier
             )
+            .clip(cardShape)
+            .background(surfaceFill())
+            .border(width = if (isSelected) 2.dp else 1.dp, color = borderColor, shape = cardShape)
             .combinedClickable(
                 interactionSource = interactionSource,
-                indication = ripple(bounded = true, color = primaryColor),
+                indication = ripple(bounded = true, color = colors.accentPrimary),
                 onClick = onClick,
                 onLongClick = onLongClick
             )
     ) {
         Column {
-            // 图标区域
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .padding(6.dp),
+                    .padding(6.dp)
+                    .clip(AppRadius.md)
+                    .background(colors.bgSunken),
                 contentAlignment = Alignment.Center
             ) {
                 GameCardIconSection(
                     iconPath = game.iconPathFull,
                     iconLoader = iconLoader
                 )
+                if (isSelected) {
+                    // Same selected mark as the theme cards (design.md §8.5)
+                    Surface(
+                        shape = androidx.compose.foundation.shape.CircleShape,
+                        color = colors.accentPrimary,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(20.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = colors.accentOnPrimary,
+                            modifier = Modifier.padding(3.dp)
+                        )
+                    }
+                }
             }
 
-            // 底部文字
             Text(
                 text = game.displayedName,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                color = if (isSelected) primaryColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                color = colors.textPrimary,
+                modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
             )
         }
     }
@@ -188,31 +152,16 @@ private fun GameCardIconSection(
         iconLoader(
             iconPath,
             Modifier
-                .fillMaxSize(0.75f)
-                .clip(RoundedCornerShape(12.dp))
+                .fillMaxSize(0.78f)
+                .clip(AppRadius.md)
         )
     } else {
         // 默认图标 - 带毛玻璃背景
-        Box(
-            modifier = Modifier
-                .fillMaxSize(0.55f)
-                .clip(RoundedCornerShape(14.dp))
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f),
-                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-                        )
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.SportsEsports,
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(0.6f),
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-            )
-        }
+        Icon(
+            imageVector = Icons.Default.SportsEsports,
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize(0.3f),
+            tint = AppTokens.colors.textMuted
+        )
     }
 }

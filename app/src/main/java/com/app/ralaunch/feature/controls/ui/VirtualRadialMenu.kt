@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
@@ -206,15 +207,15 @@ class VirtualRadialMenu(
         // 编辑器选中扇区画笔（蓝色高亮，区别于游戏中的白色选中）
         mEditorSelectedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(100, 66, 165, 245) // Material Blue 400, 40% 不透明度
+            color = DesignTokens.withAlpha(DesignTokens.Overlay.RADIAL_ACCENT, 100) // Material Blue 400, 40% 不透明度
         }
         mEditorSelectedGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.FILL
-            color = Color.argb(50, 66, 165, 245) // 外层发光
+            color = DesignTokens.withAlpha(DesignTokens.Overlay.RADIAL_ACCENT, 50) // 外层发光
         }
         // 扇区序号画笔
         mSectorIndexPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(180, 255, 255, 255)
+            color = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 180)
             textSize = dpToPx(8f)
             textAlign = Paint.Align.CENTER
             typeface = Typeface.DEFAULT
@@ -283,7 +284,7 @@ class VirtualRadialMenu(
         val hintAlpha = (data.opacity * 80).toInt()
         val hintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = Color.argb(hintAlpha, 255, 255, 255)
+            color = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, hintAlpha)
             strokeWidth = dpToPx(0.5f)
         }
         val hintRadius = radius * 0.6f
@@ -473,9 +474,9 @@ class VirtualRadialMenu(
                     val indexBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                         style = Paint.Style.FILL
                         color = if (isEditorSelected) {
-                            Color.argb(200, 66, 165, 245) // 选中时蓝色
+                            DesignTokens.withAlpha(DesignTokens.Overlay.RADIAL_ACCENT, 200) // 选中时蓝色
                         } else {
-                            Color.argb(120, 0, 0, 0) // 未选中时黑色半透明
+                            DesignTokens.withAlpha(DesignTokens.Overlay.MEDIA_SCRIM, 120) // 未选中时黑色半透明
                         }
                     }
                     val indexCircleRadius = dpToPx(7f)
@@ -483,7 +484,7 @@ class VirtualRadialMenu(
                     
                     // 序号文字
                     mSectorIndexPaint.textSize = dpToPx(8f)
-                    mSectorIndexPaint.color = Color.WHITE
+                    mSectorIndexPaint.color = DesignTokens.Overlay.ON_MEDIA.toInt()
                     val indexTextY = indexY - (mSectorIndexPaint.descent() + mSectorIndexPaint.ascent()) / 2
                     canvas.drawText("${i + 1}", indexX, indexTextY, mSectorIndexPaint)
                 }
@@ -553,7 +554,7 @@ class VirtualRadialMenu(
                 style = Paint.Style.FILL
                 shader = RadialGradient(
                     mCurrentTouchX, mCurrentTouchY, dpToPx(12f),
-                    intArrayOf(Color.argb(180, 255, 255, 255), Color.TRANSPARENT),
+                    intArrayOf(DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 180), Color.TRANSPARENT),
                     null, Shader.TileMode.CLAMP
                 )
             }

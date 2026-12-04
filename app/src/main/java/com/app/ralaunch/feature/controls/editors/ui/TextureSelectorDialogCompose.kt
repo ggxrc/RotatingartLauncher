@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.editors.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -135,7 +136,7 @@ fun TextureSelectorDialogCompose(
                     Text(
                         text = stringResource(R.string.control_texture_selector_title),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     
                     TextButton(onClick = onDismiss) {
@@ -204,7 +205,7 @@ fun TextureSelectorDialogCompose(
                                 imageVector = Icons.Default.Image,
                                 contentDescription = null,
                                 modifier = Modifier.size(64.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                tint = AppTokens.colors.textMuted
                             )
                             Spacer(modifier = Modifier.height(16.dp))
                             Text(

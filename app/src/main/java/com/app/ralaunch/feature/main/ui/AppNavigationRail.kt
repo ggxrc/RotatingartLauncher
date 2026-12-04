@@ -1,5 +1,14 @@
 package com.app.ralaunch.feature.main.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import com.app.ralaunch.core.ui.component.rememberReduceMotion
+import com.app.ralaunch.core.ui.component.surfaceFill
+import com.app.ralaunch.core.model.BackgroundType
+import com.app.ralaunch.core.theme.AppRadius
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -80,8 +89,10 @@ fun AppNavigationRail(
     val themeMode by AppThemeState.themeMode.collectAsState()
     val themeColor by AppThemeState.themeColor.collectAsState()
     val hazeState = LocalHazeState.current
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val tokens = AppTokens.colors
+    val backgroundType by AppThemeState.backgroundType.collectAsState()
+    val railFill = surfaceFill()
+    val reduceMotion = rememberReduceMotion()
     val density = LocalDensity.current
 
     // 导航项
@@ -122,42 +133,39 @@ fun AppNavigationRail(
                 indicatorY.snapTo(targetCenterY)
                 indicatorReady = true
             } else {
-                // 后续：快速弹性滑动（加速响应）
-                indicatorY.animateTo(
-                    targetCenterY,
-                    animationSpec = spring(
-                        dampingRatio = 0.75f,
-                        stiffness = 400f
-                    )
-                )
+                // 后续：短促滑动；系统关闭动画时直接跳转
+                if (reduceMotion) {
+                    indicatorY.snapTo(targetCenterY)
+                } else {
+                    indicatorY.animateTo(targetCenterY, animationSpec = tween(180, easing = FastOutSlowInEasing))
+                }
             }
         }
     }
 
-    // 指示器缩放脉冲（切换时轻微放大再回弹）
-    val indicatorScale = remember { Animatable(1f) }
-    LaunchedEffect(selectedDest) {
-        if (indicatorReady) {
-            indicatorScale.animateTo(1.1f, tween(80, easing = FastOutSlowInEasing))
-            indicatorScale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 300f))
-        }
-    }
 
     // ====== UI 渲染 ======
 
     // 毛玻璃容器
     val baseModifier = modifier
         .fillMaxHeight()
-        .width(96.dp)
+        .width(100.dp)
 
-    val hazeModifier = if (hazeState != null) {
+    // Blur only over user art; otherwise a solid level-1 surface with a hairline edge in dark themes.
+    val hazeModifier = if (hazeState != null && backgroundType != BackgroundType.DEFAULT) {
         baseModifier.hazeChild(
             state = hazeState,
-            style = HazeMaterials.thin(surfaceColor)
+            style = HazeMaterials.thin(tokens.bgSurface)
         )
     } else {
-        baseModifier.background(surfaceColor.copy(alpha = 0.85f))
-    }
+        baseModifier.background(railFill)
+    }.then(
+        // Zone edge: hairline in every theme, so the rail never merges with an adjacent
+        // level-1 pane of the same fill (design.md §5 elevação, "zonas adjacentes").
+        Modifier.drawBehind {
+            drawLine(tokens.borderSubtle, Offset(size.width - 0.5f, 0f), Offset(size.width - 0.5f, size.height), 1f)
+        }
+    )
 
     Surface(
         modifier = hazeModifier,
@@ -173,80 +181,32 @@ fun AppNavigationRail(
         ) {
             // ===== 滑动指示器 =====
             if (indicatorReady) {
-                val pillHeight = 52.dp
-                val pillWidth = 60.dp
-                val glowBarHeight = 28.dp
+                val pillHeight = 48.dp
+                val pillWidth = 96.dp // widest label ("Announcements", ~80 dp) + 2 dp border + >= 4 dp clear on each side
                 val localCenterY = indicatorY.value - containerTopY
                 val offsetY = with(density) { localCenterY.toDp() } - pillHeight / 2
 
-                // 药丸背景 - M3 风格活跃指示器
+                // Active indicator: accent container pill (no glow).
                 Box(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .offset(y = offsetY)
                         .size(pillWidth, pillHeight)
-                        .scale(indicatorScale.value)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(primaryColor.copy(alpha = 0.12f))
-                        // 柔和辉光
-                        .drawBehind {
-                            drawRoundRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        primaryColor.copy(alpha = 0.08f),
-                                        Color.Transparent
-                                    ),
-                                    center = center,
-                                    radius = size.maxDimension * 0.8f
-                                ),
-                                cornerRadius = CornerRadius(16f)
-                            )
-                        }
-                )
-
-                // 左侧发光条
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .offset(y = offsetY + (pillHeight - glowBarHeight) / 2)
-                        .width(3.5.dp)
-                        .height(glowBarHeight)
-                        .scale(indicatorScale.value)
-                        .clip(RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    primaryColor.copy(alpha = 0.3f),
-                                    primaryColor,
-                                    primaryColor.copy(alpha = 0.3f)
-                                )
-                            )
-                        )
-                        .drawBehind {
-                            // 发光扩散
-                            drawRoundRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        primaryColor.copy(alpha = 0.25f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width / 2, size.height / 2),
-                                    radius = size.height * 0.5f
-                                ),
-                                topLeft = Offset(-8f, -4f),
-                                size = Size(size.width + 16f, size.height + 8f),
-                                cornerRadius = CornerRadius(8f)
-                            )
-                        }
+                        .clip(AppRadius.lg)
+                        .background(tokens.accentContainer)
+                        .border(2.dp, tokens.accentPrimary, AppRadius.lg)
                 )
             }
 
             // ===== 导航项列表 =====
             Column(
-                modifier = Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(top = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                // 所有导航项统一 weight(1f)，保持纵向间距一致
+                // Compact density: fixed 56 dp items grouped at the top (touch target >= 48 dp)
                 destinations.forEach { destination ->
                     val label = labelProvider(destination)
                     SilkyNavItem(
@@ -259,7 +219,7 @@ fun AppNavigationRail(
                         onPositioned = { rootCenterY ->
                             itemCenterYs[destination] = rootCenterY
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.height(56.dp)
                     )
                 }
             }
@@ -285,43 +245,33 @@ private fun SilkyNavItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val tokens = AppTokens.colors
 
-    // 弹性按压缩放
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.85f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
+        targetValue = if (isPressed) 0.94f else 1f,
+        animationSpec = tween(100),
         label = "pressScale"
     )
 
     // 快速颜色过渡（即时反馈选中状态）
     val contentColor by animateColorAsState(
-        targetValue = if (isSelected) primaryColor
-                      else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        targetValue = if (isSelected) tokens.accentOnContainer else tokens.textSecondary,
         animationSpec = tween(120, easing = FastOutSlowInEasing),
         label = "navColor"
     )
 
     // 图标大小脉冲（加速响应）
-    val iconSize by animateDpAsState(
-        targetValue = if (isSelected) 26.dp else 22.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessHigh
-        ),
-        label = "iconPulse"
-    )
+    val iconSize = 22.dp
 
     // Box 填满分配空间（weight），整个区域可点击
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(
+            .selectable(
+                selected = isSelected,
                 interactionSource = interactionSource,
                 indication = null,
+                role = Role.Tab,
                 onClick = onClick
             )
             .onGloballyPositioned { coords ->
@@ -342,7 +292,7 @@ private fun SilkyNavItem(
                 label = "iconCrossfade"
             ) { selected ->
                 Box(
-                    modifier = Modifier.size(iconSize + 8.dp),
+                    modifier = Modifier.size(iconSize + 4.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -374,15 +324,12 @@ private fun SilkyNavItem(
                 text = label,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp),
-                style = MaterialTheme.typography.labelSmall,
+                    .padding(horizontal = 2.dp),
+                style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
                 color = contentColor,
-                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                fontSize = if (isSelected) 10.sp else 9.sp,
-                lineHeight = if (isSelected) 12.sp else 11.sp,
-                letterSpacing = 0.2.sp,
+                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                 textAlign = TextAlign.Center,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }

@@ -174,7 +174,7 @@ private fun GameListPanel(
             Text(
                 text = stringResource(R.string.game_list_title),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             
@@ -309,7 +309,7 @@ private fun PatchListPanel(
             Text(
                 text = stringResource(R.string.patch_list_title),
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(bottom = 12.dp)
             )
             

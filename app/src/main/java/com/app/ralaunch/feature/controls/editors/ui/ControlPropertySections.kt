@@ -525,7 +525,7 @@ fun RadialMenuPropertySection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.control_editor_preview_expanded), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.control_editor_preview_expanded), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                 Text(
                     stringResource(R.string.control_editor_preview_expanded_hint),
                     style = MaterialTheme.typography.bodySmall,
@@ -551,6 +551,7 @@ fun RadialMenuPropertySection(
             style = MaterialTheme.typography.labelMedium
         )
         Slider(
+            colors = com.app.ralaunch.core.ui.component.appSliderColors(),
             value = control.sectorCount.toFloat(),
             onValueChange = {
                 val updated = control.deepCopy() as ControlData.RadialMenu
@@ -599,6 +600,7 @@ fun RadialMenuPropertySection(
             style = MaterialTheme.typography.labelMedium
         )
         Slider(
+            colors = com.app.ralaunch.core.ui.component.appSliderColors(),
             value = control.expandDuration.toFloat(),
             onValueChange = {
                 val updated = control.deepCopy() as ControlData.RadialMenu

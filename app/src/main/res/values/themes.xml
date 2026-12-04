@@ -103,4 +103,23 @@
         <item name="android:windowTranslucentStatus">false</item>
         <item name="android:windowTranslucentNavigation">false</item>
     </style>
+
+    <!-- Starting-window themes, one per theme variant (design.md §7.3 "sem flash"). The app
+         hands the matching one to SplashScreen.setSplashScreenTheme (API 33+), which the system
+         stores and uses for the next cold start, before any app code runs. -->
+    <style name="StartingWindow.Light" parent="FullScreenTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/starting_canvas_light</item>
+    </style>
+    <style name="StartingWindow.Dark" parent="FullScreenTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/starting_canvas_dark</item>
+    </style>
+    <style name="StartingWindow.Amoled" parent="FullScreenTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/starting_canvas_amoled</item>
+    </style>
+    <style name="StartingWindow.FollowDark" parent="FullScreenTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/starting_canvas_follow_dark</item>
+    </style>
+    <style name="StartingWindow.FollowAmoled" parent="FullScreenTheme">
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/starting_canvas_follow_amoled</item>
+    </style>
 </resources>

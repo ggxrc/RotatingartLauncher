@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.logging.LogExportHelperTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-12-04T12:53:16.079Z" hostname="DESKTOP-SQMRIVC" time="0.205">
+  <properties/>
+  <testcase name="appLogFilesAreListedOldestFirst" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.02"/>
+  <testcase name="appLogFilesExcludeLogcatLogs" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.005"/>
+  <testcase name="emptyLogDirectoryStillReturnsDiagnosticContent" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.025"/>
+  <testcase name="patchManagementInfoHandlesUnavailablePatchManager" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.002"/>
+  <testcase name="managedFilesListAppLogsThenLogcatOldestFirstWithinGroups" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.008"/>
+  <testcase name="combinedExportContentIncludesDiagnosticsThenPrioritizedLogFiles" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.036"/>
+  <testcase name="patchManagementInfoIncludesInstalledApplicableEnabledAndDisabledPatchSummaries" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.104"/>
+  <testcase name="gameRepositoryInfoIncludesCoreGameFieldsAndRedactsEnvValues" classname="com.app.ralaunch.core.logging.LogExportHelperTest" time="0.003"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

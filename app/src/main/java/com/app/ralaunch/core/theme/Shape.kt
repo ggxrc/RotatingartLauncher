@@ -5,21 +5,21 @@ import androidx.compose.material3.Shapes
 import androidx.compose.ui.unit.dp
 
 /**
- * 应用形状定义 - 跨平台共享
+ * Radius scale — design.md §5. sm 6 · md 10 · lg 16 · xl 24 · pill.
+ * Radius grows with container size: chips/inputs sm, rows & tiles md, cards & panels lg, sheets xl.
  */
+object AppRadius {
+    val sm = RoundedCornerShape(DesignTokens.Radius.SM.dp)
+    val md = RoundedCornerShape(DesignTokens.Radius.MD.dp)
+    val lg = RoundedCornerShape(DesignTokens.Radius.LG.dp)
+    val xl = RoundedCornerShape(DesignTokens.Radius.XL.dp)
+    val pill = RoundedCornerShape(percent = 50)
+}
+
 val AppShapes = Shapes(
-    // 超小圆角 - 用于小按钮、标签
-    extraSmall = RoundedCornerShape(4.dp),
-    
-    // 小圆角 - 用于输入框、小卡片
-    small = RoundedCornerShape(8.dp),
-    
-    // 中等圆角 - 用于普通卡片、对话框
-    medium = RoundedCornerShape(12.dp),
-    
-    // 大圆角 - 用于浮动按钮、模态框
-    large = RoundedCornerShape(16.dp),
-    
-    // 超大圆角 - 用于全屏对话框、底部弹窗
-    extraLarge = RoundedCornerShape(24.dp)
+    extraSmall = AppRadius.sm,
+    small = AppRadius.sm,
+    medium = AppRadius.md,
+    large = AppRadius.lg,
+    extraLarge = AppRadius.xl
 )

@@ -29,11 +29,7 @@ class SettingsRepositoryServiceV2(
 ) : ISettingsRepositoryServiceV2 {
 
     private val writeMutex = Mutex()
-    private val json = Json {
-        prettyPrint = true
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-    }
+    private val json = SettingsJson
 
     private val settingsFilePathFull = Path(storagePathsProvider.settingsFilePathFull())
     @Volatile
@@ -101,4 +97,11 @@ class SettingsRepositoryServiceV2(
             settingsFilePathFull.moveTo(backupPathFull, overwrite = true)
         }
     }
+}
+
+/** JSON format of settings.json (shared with tests that verify persistence/rehydration). */
+internal val SettingsJson = Json {
+    prettyPrint = true
+    ignoreUnknownKeys = true
+    encodeDefaults = true
 }

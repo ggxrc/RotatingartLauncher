@@ -1,8 +1,16 @@
 package com.app.ralaunch.feature.settings.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import com.app.ralaunch.core.ui.component.AppPanel
+import com.app.ralaunch.core.ui.component.AppCard
+import com.app.ralaunch.core.theme.AppRadius
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.annotation.StringRes
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -66,13 +74,10 @@ fun SettingsScreenContent(
             .background(Color.Transparent)
     ) {
         // 左侧分类列表 - 毛玻璃面板
-        GlassSurface(
+        AppPanel(
             modifier = Modifier
-                .width(280.dp)
-                .fillMaxHeight(),
-            shape = RoundedCornerShape(0.dp),
-            blurEnabled = true,
-            showBorder = false
+                .width(320.dp)
+                .fillMaxHeight()
         ) {
             SettingsCategoryList(
                 currentCategory = currentCategory,
@@ -84,7 +89,8 @@ fun SettingsScreenContent(
         // 分隔线
         VerticalDivider(
             modifier = Modifier.fillMaxHeight(),
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+            thickness = 1.dp,
+            color = AppTokens.colors.borderSubtle
         )
 
         // 右侧内容区域
@@ -110,7 +116,7 @@ fun SettingsScreenContent(
                         Text(
                             text = stringResource(R.string.settings_select_category_prompt),
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            color = AppTokens.colors.textMuted
                         )
                     }
                 }
@@ -131,20 +137,26 @@ private fun SettingsCategoryList(
     Column(
         modifier = modifier.fillMaxSize()
     ) {
-        Text(
-            text = stringResource(R.string.settings),
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
-        )
+        com.app.ralaunch.core.ui.component.PageTitle(text = stringResource(R.string.settings))
 
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        LaunchedEffect(currentCategory) {
+            val index = SettingsCategory.entries.indexOf(currentCategory)
+            if (index < 0) return@LaunchedEffect
+            val info = listState.layoutInfo
+            val item = info.visibleItemsInfo.firstOrNull { it.index == index }
+            val fullyVisible = item != null &&
+                item.offset >= info.viewportStartOffset &&
+                item.offset + item.size <= info.viewportEndOffset - info.afterContentPadding
+            if (!fullyVisible) listState.animateScrollToItem(index)
+        }
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             items(SettingsCategory.entries) { category ->
                 GlassSettingsCategoryItem(
@@ -158,7 +170,7 @@ private fun SettingsCategoryList(
 }
 
 /**
- * 设置分类项 - 毛玻璃 + 发光选中效果
+ * 设置分类项 — quiet list row; selection = accent container + 3 dp accent bar (no glow).
  */
 @Composable
 private fun GlassSettingsCategoryItem(
@@ -166,110 +178,49 @@ private fun GlassSettingsCategoryItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-    val itemShape = RoundedCornerShape(12.dp)
-
+    val colors = AppTokens.colors
     val containerColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.4f)
-        },
-        animationSpec = tween(250),
+        targetValue = if (isSelected) colors.accentContainer else Color.Transparent,
+        animationSpec = tween(160),
         label = "containerColor"
     )
-
-    val contentColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = tween(250),
-        label = "contentColor"
-    )
-
-    // 发光效果
-    val glowAlpha by animateFloatAsState(
-        targetValue = if (isSelected) 0.2f else 0f,
-        animationSpec = tween(300),
-        label = "glow"
-    )
+    val contentColor = if (isSelected) colors.accentOnContainer else colors.textPrimary
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(itemShape)
-            .clickable(onClick = onClick)
-            // 选中态发光
-            .drawBehind {
-                if (glowAlpha > 0f) {
-                    drawRoundRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = glowAlpha),
-                                primaryColor.copy(alpha = glowAlpha * 0.3f),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = size.maxDimension * 0.5f
-                        ),
-                        cornerRadius = CornerRadius(12.dp.toPx())
-                    )
-                }
-            },
-        shape = itemShape,
-        color = containerColor
+            .heightIn(min = 48.dp)
+            .clip(AppRadius.md)
+            .selectable(selected = isSelected, role = Role.Tab, onClick = onClick),
+        shape = AppRadius.md,
+        color = containerColor,
+        border = if (isSelected) BorderStroke(2.dp, colors.accentPrimary) else null
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 图标 - 带背景
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        if (isSelected) primaryColor.copy(alpha = 0.15f)
-                        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = category.icon,
-                    contentDescription = null,
-                    tint = if (isSelected) primaryColor else contentColor.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
+            Icon(
+                imageVector = category.icon,
+                contentDescription = null,
+                tint = if (isSelected) colors.accentOnContainer else colors.textSecondary,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(modifier = Modifier.width(14.dp))
-
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(category.title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    style = MaterialTheme.typography.bodyLarge, // row title, like every other list row (design.md §8.7)
                     color = contentColor
                 )
                 Text(
                     text = stringResource(category.description),
                     style = MaterialTheme.typography.bodySmall,
-                    color = contentColor.copy(alpha = 0.55f),
-                    maxLines = 1,
+                    color = if (isSelected) colors.accentOnContainer else colors.textSecondary,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            if (isSelected) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = primaryColor.copy(alpha = 0.7f),
-                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -279,7 +230,7 @@ private fun GlassSettingsCategoryItem(
 // ==================== 通用设置项组件 ====================
 
 /**
- * 设置项容器
+ * 设置项容器 — Section title outside, rows grouped in a surface card (radius lg, level 1).
  */
 @Composable
 fun SettingsSection(
@@ -287,26 +238,30 @@ fun SettingsSection(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val sectionShape = RoundedCornerShape(12.dp)
-
+    val colors = AppTokens.colors
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            color = colors.textPrimary,
+            modifier = Modifier.padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
         )
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(sectionShape),
-            color = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
-            shape = sectionShape
-        ) {
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             Column(content = content)
         }
     }
+}
+
+/** Leading icon of a settings row: 20 dp, text.secondary, no container. */
+@Composable
+private fun SettingRowIcon(icon: ImageVector) {
+    Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = AppTokens.colors.textSecondary,
+        modifier = Modifier.size(20.dp)
+    )
+    Spacer(modifier = Modifier.width(16.dp))
 }
 
 /**
@@ -329,26 +284,11 @@ fun ClickableSettingItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-            }
+            if (icon != null) SettingRowIcon(icon)
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -366,10 +306,11 @@ fun ClickableSettingItem(
             }
 
             if (value != null) {
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.width(8.dp))
             }
@@ -377,7 +318,7 @@ fun ClickableSettingItem(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                tint = AppTokens.colors.textMuted,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -404,26 +345,11 @@ fun SwitchSettingItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-            }
+            if (icon != null) SettingRowIcon(icon)
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -440,6 +366,7 @@ fun SwitchSettingItem(
                 }
             }
 
+            Spacer(modifier = Modifier.width(16.dp))
             Switch(checked = checked, onCheckedChange = onCheckedChange)
         }
     }
@@ -462,26 +389,11 @@ fun ChoiceSettingItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .heightIn(min = 48.dp)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-            }
+            if (icon != null) SettingRowIcon(icon)
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -545,25 +457,9 @@ fun SliderSettingItem(
             .padding(16.dp)
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Top
         ) {
-            if (icon != null) {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(14.dp))
-            }
+            if (icon != null) SettingRowIcon(icon)
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
@@ -581,11 +477,11 @@ fun SliderSettingItem(
             }
 
             if (valueLabel != null) {
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = valueLabel,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Medium
+                    color = AppTokens.colors.textSecondary
                 )
             }
         }
@@ -593,6 +489,7 @@ fun SliderSettingItem(
         Spacer(modifier = Modifier.height(8.dp))
 
         Slider(
+            colors = com.app.ralaunch.core.ui.component.appSliderColors(),
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
@@ -609,6 +506,7 @@ fun SliderSettingItem(
 fun SettingsDivider() {
     HorizontalDivider(
         modifier = Modifier.padding(horizontal = 16.dp),
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+        thickness = 1.dp,
+        color = AppTokens.colors.borderSubtle
     )
 }

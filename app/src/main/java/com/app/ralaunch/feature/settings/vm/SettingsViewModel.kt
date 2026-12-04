@@ -12,6 +12,9 @@ import com.app.ralaunch.core.model.BackgroundType
 import com.app.ralaunch.core.model.FpsLimit
 import com.app.ralaunch.core.model.QualityLevel
 import com.app.ralaunch.core.model.ThemeMode
+import com.app.ralaunch.core.model.DarkThemeStyle
+import com.app.ralaunch.core.theme.AppThemeState
+import com.app.ralaunch.core.theme.ThemeSwitchTelemetry
 import com.app.ralaunch.core.di.contract.ISettingsRepositoryServiceV2
 import com.app.ralaunch.core.common.util.getAppString
 import com.app.ralaunch.R
@@ -40,7 +43,8 @@ data class SettingsUiState(
 
     // 外观设置
     val themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
-    val themeColor: Int = 0xFF6750A4.toInt(),
+    val darkThemeStyle: DarkThemeStyle = DarkThemeStyle.STANDARD,
+    val themeColor: Int = com.app.ralaunch.core.theme.DesignTokens.DEFAULT_ACCENT_SEED,
     val backgroundType: BackgroundType = BackgroundType.DEFAULT,
     val backgroundOpacity: Int = 0,
     val videoPlaybackSpeed: Float = 1.0f,
@@ -102,6 +106,8 @@ sealed class SettingsEvent {
 
     // 外观
     data class SetThemeMode(val mode: ThemeMode) : SettingsEvent()
+    /** Mode + dark style in one step (theme picker). Applied live, then persisted. */
+    data class SetTheme(val mode: ThemeMode, val darkStyle: DarkThemeStyle) : SettingsEvent()
     data class SetThemeColor(val color: Int) : SettingsEvent()
     data class SetBackgroundType(val type: BackgroundType) : SettingsEvent()
     data class SetBackgroundOpacity(val opacity: Int) : SettingsEvent()
@@ -243,6 +249,7 @@ class SettingsViewModel(
 
             // 外观
             is SettingsEvent.SetThemeMode -> setThemeMode(event.mode)
+            is SettingsEvent.SetTheme -> setTheme(event.mode, event.darkStyle)
             is SettingsEvent.SetThemeColor -> setThemeColor(event.color)
             is SettingsEvent.SetBackgroundType -> setBackgroundType(event.type)
             is SettingsEvent.SetBackgroundOpacity -> setBackgroundOpacity(event.opacity)
@@ -308,6 +315,7 @@ class SettingsViewModel(
                 state.copy(
                     // 外观
                     themeMode = settings.themeMode,
+                    darkThemeStyle = settings.darkThemeStyle,
                     themeColor = settings.themeColor,
                     backgroundType = settings.backgroundType,
                     backgroundOpacity = settings.backgroundOpacity,
@@ -389,6 +397,20 @@ class SettingsViewModel(
         viewModelScope.launch {
             settingsRepository.update { themeMode = mode }
             _uiState.update { it.copy(themeMode = mode) }
+        }
+    }
+
+    private fun setTheme(mode: ThemeMode, darkStyle: DarkThemeStyle) {
+        // Live first (recomposition in place, no activity recreate), then persist.
+        ThemeSwitchTelemetry.markRequested()
+        AppThemeState.updateThemeMode(mode)
+        AppThemeState.updateDarkThemeStyle(darkStyle)
+        _uiState.update { it.copy(themeMode = mode, darkThemeStyle = darkStyle) }
+        viewModelScope.launch {
+            settingsRepository.update {
+                themeMode = mode
+                darkThemeStyle = darkStyle
+            }
         }
     }
 

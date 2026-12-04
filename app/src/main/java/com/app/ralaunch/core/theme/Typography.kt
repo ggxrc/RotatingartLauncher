@@ -2,122 +2,72 @@ package com.app.ralaunch.core.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.DeviceFontFamilyName
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * 应用字体排版 - 跨平台共享
+ * Type scale — design.md §4.
+ *
+ * Display and Title use the system condensed sans (Roboto Condensed on stock Android): narrow,
+ * tall caps that read like a game-box spine and fit long game titles in landscape panes without
+ * shipping a font file. Section/Body/Caption/Label use the system sans.
  */
+private val condensedName = DeviceFontFamilyName("sans-serif-condensed")
+
+val CondensedFamily = FontFamily(
+    Font(condensedName, FontWeight.Normal),
+    Font(condensedName, FontWeight.Medium),
+    Font(condensedName, FontWeight.SemiBold),
+)
+
+val TextFamily: FontFamily = FontFamily.SansSerif
+
+private fun display(size: Int, line: Int, tracking: Double) = TextStyle(
+    fontFamily = CondensedFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp
+)
+
+private fun title(size: Int, line: Int, tracking: Double) = TextStyle(
+    fontFamily = CondensedFamily,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp
+)
+
+private fun text(size: Int, line: Int, weight: FontWeight, tracking: Double) = TextStyle(
+    fontFamily = TextFamily,
+    fontWeight = weight,
+    fontSize = size.sp,
+    lineHeight = line.sp,
+    letterSpacing = tracking.sp
+)
+
 val Typography = Typography(
-    // 大标题
-    displayLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 57.sp,
-        lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 45.sp,
-        lineHeight = 52.sp,
-        letterSpacing = 0.sp
-    ),
-    displaySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
-        letterSpacing = 0.sp
-    ),
-    // 标题
-    headlineLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.sp
-    ),
-    // 副标题
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    // 正文
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
-    ),
-    // 标签
-    labelLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
+    // Display
+    displayLarge = display(40, 44, -0.6),
+    displayMedium = display(34, 38, -0.4),
+    displaySmall = display(28, 32, -0.3),
+    // Title
+    headlineLarge = title(26, 30, -0.2),
+    headlineMedium = title(24, 28, -0.2),
+    headlineSmall = title(22, 26, -0.1),
+    // Section
+    titleLarge = text(18, 24, FontWeight.SemiBold, -0.1),
+    titleMedium = text(16, 22, FontWeight.SemiBold, 0.0),
+    titleSmall = text(15, 20, FontWeight.SemiBold, 0.1),
+    // Body / Caption
+    bodyLarge = text(15, 22, FontWeight.Normal, 0.1),
+    bodyMedium = text(14, 20, FontWeight.Normal, 0.15),
+    bodySmall = text(12, 16, FontWeight.Normal, 0.25),
+    // Label
+    labelLarge = text(14, 18, FontWeight.Medium, 0.1),
+    labelMedium = text(13, 16, FontWeight.Medium, 0.2),
+    labelSmall = text(11, 14, FontWeight.Medium, 0.4),
 )

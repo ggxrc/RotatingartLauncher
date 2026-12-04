@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.main.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.EaseInOutCubic
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +76,12 @@ fun MainApp(
     val hazeState = externalHazeState ?: remember { HazeState() }
 
     // 通过 CompositionLocal 提供 HazeState 给所有子组件
-    CompositionLocalProvider(LocalHazeState provides hazeState) {
+    // Páginas sem Surface próprio herdariam LocalContentColor = Black e ficariam ilegíveis em
+    // temas escuros: a cor padrão do texto segue o token do tema.
+    CompositionLocalProvider(
+        LocalHazeState provides hazeState,
+        LocalContentColor provides AppTokens.colors.textPrimary
+    ) {
         Box(modifier = modifier.fillMaxSize()) {
             // 背景层 - 标记为毛玻璃源
             Box(
@@ -251,7 +258,7 @@ fun PlaceholderScreen(
         Text(
             text = title,
             style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            color = AppTokens.colors.textMuted
         )
     }
 }

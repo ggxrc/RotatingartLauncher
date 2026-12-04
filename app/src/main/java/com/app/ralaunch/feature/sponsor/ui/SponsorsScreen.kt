@@ -1,5 +1,8 @@
 package com.app.ralaunch.feature.sponsor.ui
 
+import com.app.ralaunch.core.theme.toColor
+import com.app.ralaunch.core.theme.OverlayColors
+import com.app.ralaunch.core.theme.DesignTokens
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
@@ -79,7 +82,7 @@ fun SponsorsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(DesignTokens.Illustration.SKY.toColor())
     ) {
         // 星空背景
         StarfieldBackground()
@@ -126,13 +129,13 @@ fun SponsorsScreen(
 
             Text(
                 text = stringResource(R.string.sponsors_tip_gesture),
-                color = Color.White.copy(alpha = 0.4f),
+                color = OverlayColors.onMedia.copy(alpha = 0.4f),
                 fontSize = 12.sp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 24.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Color.Black.copy(alpha = 0.3f))
+                    .background(OverlayColors.mediaScrim.copy(alpha = 0.3f))
                     .padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
@@ -163,7 +166,7 @@ private fun SponsorsTopBar(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color.Black.copy(alpha = 0.8f),
+                        OverlayColors.mediaScrim.copy(alpha = 0.8f),
                         Color.Transparent
                     )
                 )
@@ -177,21 +180,21 @@ private fun SponsorsTopBar(
                 .align(Alignment.CenterStart)
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.1f))
+                .background(OverlayColors.onMedia.copy(alpha = 0.1f))
         ) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = stringResource(R.string.back),
-                tint = Color.White
+                tint = OverlayColors.onMedia
             )
         }
         
         // 标题
         Text(
             text = stringResource(R.string.sponsors_wall_title),
-            color = Color.White,
+            color = OverlayColors.onMedia,
             fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.align(Alignment.Center)
         )
         
@@ -202,7 +205,7 @@ private fun SponsorsTopBar(
                 .align(Alignment.CenterEnd)
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.1f))
+                .background(OverlayColors.onMedia.copy(alpha = 0.1f))
         ) {
             Icon(
                 imageVector = Icons.Default.Favorite,
@@ -241,7 +244,7 @@ private fun StarfieldBackground() {
         stars.forEachIndexed { index, star ->
             val alpha = if (index % 5 == 0) twinkleAlpha * star.alpha else star.alpha
             drawCircle(
-                color = Color.White.copy(alpha = alpha),
+                color = OverlayColors.onMedia.copy(alpha = alpha),
                 radius = star.size,
                 center = Offset(star.x * size.width, star.y * size.height)
             )
@@ -256,20 +259,20 @@ private fun LoadingState() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.8f)),
+            .background(OverlayColors.mediaScrim.copy(alpha = 0.8f)),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             CircularProgressIndicator(
-                color = Color.White,
-                trackColor = Color.White.copy(alpha = 0.25f)
+                color = OverlayColors.onMedia,
+                trackColor = OverlayColors.onMedia.copy(alpha = 0.25f)
             )
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = stringResource(R.string.sponsors_loading),
-                color = Color.White.copy(alpha = 0.9f),
+                color = OverlayColors.onMedia.copy(alpha = 0.9f),
                 fontSize = 15.sp
             )
         }
@@ -284,7 +287,7 @@ private fun ErrorState(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.8f))
+            .background(OverlayColors.mediaScrim.copy(alpha = 0.8f))
             .padding(32.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -300,7 +303,7 @@ private fun ErrorState(
             Spacer(modifier = Modifier.height(20.dp))
             Text(
                 text = message,
-                color = Color.White,
+                color = OverlayColors.onMedia,
                 fontSize = 16.sp,
                 textAlign = TextAlign.Center
             )
@@ -308,8 +311,8 @@ private fun ErrorState(
             Button(
                 onClick = onRetry,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black
+                    containerColor = OverlayColors.onMedia,
+                    contentColor = OverlayColors.mediaScrim
                 ),
                 shape = RoundedCornerShape(24.dp)
             ) {
@@ -348,7 +351,7 @@ private fun startStarfieldEffect(view: KonfettiView, scope: kotlinx.coroutines.C
 }
 
 private fun emitInitialStars(view: KonfettiView) {
-    val starColors = listOf(0xFFFFFFFF.toInt(), 0xFFE8E8FF.toInt(), 0xFFFFF8E8.toInt())
+    val starColors = DesignTokens.Illustration.STARS.map { it.toInt() }
     repeat(80) {
         view.start(
             Party(
@@ -368,7 +371,7 @@ private fun emitInitialStars(view: KonfettiView) {
 }
 
 private fun emitTwinkle(view: KonfettiView) {
-    val twinkleColors = listOf(0xFFFFFFFF.toInt(), 0xFFFFFF99.toInt(), 0xFFCCCCFF.toInt())
+    val twinkleColors = DesignTokens.Illustration.TWINKLE.map { it.toInt() }
     repeat(Random.nextInt(2, 4)) {
         view.start(
             Party(
@@ -395,7 +398,7 @@ private fun emitMeteor(view: KonfettiView) {
             speed = 80f,
             maxSpeed = 120f,
             damping = 0.95f,
-            colors = listOf(0xFFFFFFFF.toInt(), 0xFFFFD700.toInt(), 0xFF87CEEB.toInt()),
+            colors = DesignTokens.Illustration.SHOOTING.map { it.toInt() },
             shapes = listOf(Shape.Circle),
             size = listOf(Size(3), Size(4), Size(5)),
             timeToLive = 1500L,
@@ -407,10 +410,7 @@ private fun emitMeteor(view: KonfettiView) {
 }
 
 private fun playEntranceCelebration(view: KonfettiView) {
-    val colors = listOf(
-        0xFFFFD700.toInt(), 0xFFFF6B9D.toInt(), 0xFF4ECDC4.toInt(),
-        0xFFB48DEF.toInt(), 0xFFFFE66D.toInt(), 0xFFFFFFFF.toInt()
-    )
+    val colors = DesignTokens.Illustration.CONFETTI.map { it.toInt() }
     
     // 左侧
     view.start(
@@ -456,10 +456,7 @@ private fun playEntranceCelebration(view: KonfettiView) {
 }
 
 private fun playCelebration(view: KonfettiView) {
-    val colors = listOf(
-        0xFFFF6B9D.toInt(), 0xFFFFD700.toInt(), 
-        0xFF4ECDC4.toInt(), 0xFFB48DEF.toInt()
-    )
+    val colors = DesignTokens.Illustration.SPARKS.map { it.toInt() }
     
     view.start(
         Party(
@@ -478,10 +475,10 @@ private fun playTierCelebration(view: KonfettiView, tier: SponsorTier, centerX: 
     val color = try {
         AndroidColor.parseColor(tier.color)
     } catch (_: Exception) {
-        AndroidColor.WHITE
+        DesignTokens.Illustration.FALLBACK_TIER.toInt()
     }
     
-    val colors = listOf(color, AndroidColor.WHITE, 0xFFFFD700.toInt())
+    val colors = listOf(color, DesignTokens.Illustration.FALLBACK_TIER.toInt(), DesignTokens.Illustration.GOLD.toInt())
     val xRatio = (centerX / view.width).toDouble().coerceIn(0.05, 0.95)
     val yRatio = (centerY / view.height).toDouble().coerceIn(0.05, 0.95)
     

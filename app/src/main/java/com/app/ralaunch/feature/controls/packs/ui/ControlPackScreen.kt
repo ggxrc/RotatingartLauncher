@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.packs.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -301,7 +302,7 @@ private fun EmptyState() {
                 modifier = Modifier
                     .size(100.dp)
                     .padding(8.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                tint = AppTokens.colors.textMuted
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
@@ -313,7 +314,7 @@ private fun EmptyState() {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.pack_empty_hint),
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                color = AppTokens.colors.textMuted,
                 fontSize = 13.sp
             )
         }
@@ -456,7 +457,7 @@ private fun PackItem(
                     Text(
                         text = info.name,
                         style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)

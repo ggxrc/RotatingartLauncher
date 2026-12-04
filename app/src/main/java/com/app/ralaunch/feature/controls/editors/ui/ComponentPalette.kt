@@ -119,7 +119,7 @@ fun ActionWindowMenu(
                 Text(
                     text = stringResource(R.string.control_editor_quick_menu),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.primary
                 )
                 IconButton(onClick = onCloseMenu, modifier = Modifier.size(24.dp)) {
@@ -220,7 +220,7 @@ fun MenuRowItem(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyMedium,
-                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
             )
             if (isActive) {
@@ -271,7 +271,7 @@ fun ComponentPalette(
                 Text(
                     stringResource(R.string.control_editor_component_library),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 IconButton(onClick = onClose, modifier = Modifier.size(24.dp)) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(R.string.close), modifier = Modifier.size(16.dp))

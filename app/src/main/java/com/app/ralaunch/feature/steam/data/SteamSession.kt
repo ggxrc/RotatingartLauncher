@@ -10,7 +10,9 @@ import `in`.dragonbra.javasteam.enums.EOSType
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
 import `in`.dragonbra.javasteam.steam.discovery.FileServerListProvider
+import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.EAuthSessionGuardType
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
+import `in`.dragonbra.javasteam.steam.authentication.CredentialsAuthSession
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
 import `in`.dragonbra.javasteam.steam.handlers.steamapps.License
 import `in`.dragonbra.javasteam.steam.handlers.steamapps.callback.LicenseListCallback
@@ -88,6 +90,7 @@ class SteamSession(
     private var pumpJob: Job? = null
     private var authJob: Job? = null
     private var guardAnswer: CompletableDeferred<String>? = null
+    @Volatile private var authSession: CredentialsAuthSession? = null
     private var loggedOn = CompletableDeferred<Unit>()
     private var pendingPassword: Pair<String, String>? = null
 
@@ -109,7 +112,30 @@ class SteamSession(
     }
 
     fun submitGuardCode(code: String) {
-        guardAnswer?.complete(code.trim())
+        val trimmed = code.trim()
+        if (trimmed.isEmpty()) return
+        val pending = guardAnswer
+        if (pending != null && !pending.isCompleted) {
+            pending.complete(trimmed)
+            return
+        }
+        // Aguardando aprovação no app: o código do autenticador é enviado para a mesma sessão,
+        // e o polling em andamento recebe o resultado assim que o Steam aceita.
+        val challenge = (_state.value as? SteamLoginState.NeedsGuard)?.challenge ?: return
+        if (challenge.type != SteamGuardType.DEVICE_CONFIRMATION) return
+        val auth = authSession ?: return
+        scope.launch {
+            try {
+                auth.sendSteamGuardCode(trimmed, EAuthSessionGuardType.k_EAuthSessionGuardType_DeviceCode).await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Código Steam Guard recusado / Guard code rejected: ${e.message}")
+                if (_state.value is SteamLoginState.NeedsGuard) {
+                    _state.value = SteamLoginState.NeedsGuard(challenge.copy(previousCodeWrong = true))
+                }
+            }
+        }
     }
 
     fun cancelGuard() {
@@ -212,7 +238,9 @@ class SteamSession(
                     authenticator = GuardAuthenticator()
                 }
                 val session = client!!.authentication.beginAuthSessionViaCredentials(details).await()
+                authSession = session
                 val result = session.pollingWaitForResult().await()
+                authSession = null
                 pendingPassword = null
                 tokenStore.save(
                     SteamTokenStore.Session(
@@ -265,6 +293,7 @@ class SteamSession(
     private fun shutdown() {
         guardAnswer?.cancel()
         guardAnswer = null
+        authSession = null
         authJob?.cancel()
         authJob = null
         pumpJob?.cancel()
@@ -283,9 +312,16 @@ class SteamSession(
         override fun getEmailCode(email: String?, previousCodeWasIncorrect: Boolean): CompletableFuture<String> =
             ask(SteamGuardType.EMAIL_CODE, email, previousCodeWasIncorrect)
 
-        /** 不支持手机端“批准登录”，仅支持输入验证码。 */
-        override fun acceptDeviceConfirmation(): CompletableFuture<Boolean> =
-            CompletableFuture.completedFuture(false)
+        /**
+         * Preferir a aprovação no app Steam (o JavaSteam passa a fazer polling até o usuário
+         * aprovar). O código do autenticador fica como alternativa via [submitGuardCode].
+         */
+        override fun acceptDeviceConfirmation(): CompletableFuture<Boolean> {
+            _state.value = SteamLoginState.NeedsGuard(
+                SteamGuardChallenge(SteamGuardType.DEVICE_CONFIRMATION, null, false)
+            )
+            return CompletableFuture.completedFuture(true)
+        }
 
         private fun ask(type: SteamGuardType, email: String?, wrong: Boolean): CompletableFuture<String> {
             val answer = CompletableDeferred<String>()

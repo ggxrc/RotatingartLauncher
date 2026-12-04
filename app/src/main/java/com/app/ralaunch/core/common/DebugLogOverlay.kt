@@ -1,5 +1,6 @@
 package com.app.ralaunch.core.common
 
+import com.app.ralaunch.core.theme.OverlayColors
 import androidx.compose.animation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
@@ -50,11 +51,11 @@ fun DebugLogOverlay(
 @Composable
 private fun DebugLogLine(entry: ConsoleManager.LogEntry) {
     val levelColor = when (entry.level) {
-        ConsoleManager.LogLevel.E -> Color(0xCCFF5252)
-        ConsoleManager.LogLevel.W -> Color(0xBBFF9800)
-        ConsoleManager.LogLevel.I -> Color(0x9980CBC4)
-        ConsoleManager.LogLevel.D -> Color(0x8890CAF9)
-        ConsoleManager.LogLevel.V -> Color(0x66BDBDBD)
+        ConsoleManager.LogLevel.E -> OverlayColors.logError
+        ConsoleManager.LogLevel.W -> OverlayColors.logWarn
+        ConsoleManager.LogLevel.I -> OverlayColors.logInfo
+        ConsoleManager.LogLevel.D -> OverlayColors.logDebug
+        ConsoleManager.LogLevel.V -> OverlayColors.logVerbose
     }
 
     Text(

@@ -55,6 +55,7 @@ object CoreCLRConfig {
             "DOTNET_TieredCompilation" to if (settings.isTieredCompilation) "1" else "0",
             "DOTNET_TC_QuickJit" to if (settings.isTieredCompilation && settings.isQuickJIT) "1" else "0",
             "DOTNET_JitOptimizeType" to settings.jitOptimizeType.toString(),
+            "DOTNET_JitDisasmSummary" to "1", // TEMP-DEBUG
 
             // 应用版本前滚策略
             "DOTNET_ROLL_FORWARD" to "LatestMajor",

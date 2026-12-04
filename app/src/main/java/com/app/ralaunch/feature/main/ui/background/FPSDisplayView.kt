@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.main.ui.background
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.app.ActivityManager
 import android.content.Context
 import android.graphics.Canvas
@@ -36,15 +37,15 @@ class FPSDisplayView @JvmOverloads constructor(
     }
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = DesignTokens.Overlay.ON_MEDIA.toInt()
         textSize = 42f
         textAlign = Paint.Align.CENTER
         style = Paint.Style.FILL
-        setShadowLayer(4f, 2f, 2f, Color.BLACK)
+        setShadowLayer(4f, 2f, 2f, DesignTokens.Overlay.MEDIA_SCRIM.toInt())
     }
 
     private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(160, 0, 0, 0)
+        color = DesignTokens.withAlpha(DesignTokens.Overlay.MEDIA_SCRIM, 160)
         style = Paint.Style.FILL
     }
 
@@ -598,7 +599,7 @@ class FPSDisplayView @JvmOverloads constructor(
         canvas.drawText(fpsText, textX, textY, textPaint)
 
         // 绘制其他信息（小号灰色文字）
-        smallPaint.color = Color.rgb(200, 200, 200)
+        smallPaint.color = DesignTokens.Overlay.FPS_SECONDARY.toInt()
         for (i in 1 until lines.size) {
             canvas.drawText(lines[i], textX, textY + lineHeight * i, smallPaint)
         }

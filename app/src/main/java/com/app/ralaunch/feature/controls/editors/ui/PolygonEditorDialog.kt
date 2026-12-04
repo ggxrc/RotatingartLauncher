@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.editors.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -262,6 +263,7 @@ fun PolygonPreview(
     fillColor: Color = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
     strokeColor: Color = MaterialTheme.colorScheme.primary
 ) {
+    val handleFill = AppTokens.colors.bgElevated
     Canvas(modifier = modifier) {
         if (points.size < 3) return@Canvas
         
@@ -282,7 +284,7 @@ fun PolygonPreview(
         
         points.forEach { point ->
             drawCircle(
-                color = Color.White,
+                color = handleFill,
                 radius = 8f,
                 center = Offset(point.x * size.width, point.y * size.height)
             )
@@ -341,6 +343,8 @@ fun PolygonDrawingCanvas(
     
     // 提取颜色供 Canvas DrawScope 使用
     val primaryColor = MaterialTheme.colorScheme.primary
+    val gridBase = AppTokens.colors.textMuted
+    val handleFill = AppTokens.colors.bgElevated
     val secondaryColor = MaterialTheme.colorScheme.secondary
     val tertiaryColor = MaterialTheme.colorScheme.tertiary
     val errorColor = MaterialTheme.colorScheme.error
@@ -459,13 +463,13 @@ fun PolygonDrawingCanvas(
                         
                         // 绘制网格（吸附开启时更明显）
                         val gridColor = if (snapToGridEnabled) 
-                            Color.Gray.copy(alpha = 0.25f) 
+                            gridBase.copy(alpha = 0.35f) 
                         else 
-                            Color.Gray.copy(alpha = 0.1f)
+                            gridBase.copy(alpha = 0.15f)
                         val centerLineColor = if (snapToGridEnabled)
                             primaryColor.copy(alpha = 0.4f)
                         else
-                            Color.Gray.copy(alpha = 0.15f)
+                            gridBase.copy(alpha = 0.22f)
                         
                         for (i in 0..gridDivisions) {
                             val x = canvasWidth * i / gridDivisions
@@ -524,7 +528,7 @@ fun PolygonDrawingCanvas(
                                 val innerRadius = if (isDragging) 12f else 7f
                                 
                                 drawCircle(
-                                    color = Color.White,
+                                    color = handleFill,
                                     radius = radius,
                                     center = Offset(point.x * canvasWidth, point.y * canvasHeight)
                                 )
@@ -620,25 +624,25 @@ fun PolygonDrawingCanvas(
                                     Icons.Default.Edit,
                                     contentDescription = null,
                                     modifier = Modifier.size(72.dp),
-                                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                    tint = AppTokens.colors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(16.dp))
                                 Text(
                                     stringResource(R.string.control_editor_polygon_draw_shape),
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+                                    color = AppTokens.colors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     stringResource(R.string.control_editor_polygon_stroke_add_vertex),
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)
+                                    color = AppTokens.colors.textMuted
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     stringResource(R.string.control_editor_polygon_auto_connect_last_vertex),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f)
+                                    color = AppTokens.colors.textMuted
                                 )
                             }
                         }
@@ -739,6 +743,7 @@ fun PolygonDrawingCanvas(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Slider(
+                                    colors = com.app.ralaunch.core.ui.component.appSliderColors(),
                                     value = gridDivisions.toFloat(),
                                     onValueChange = { gridDivisions = it.toInt() },
                                     valueRange = 4f..24f,

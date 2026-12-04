@@ -1715,6 +1715,17 @@
     <string name="settings_appearance_theme_mode_light">浅色</string>
     <string name="settings_appearance_theme_color_title">主题颜色</string>
     <string name="settings_appearance_theme_color_subtitle">自定义应用主色调</string>
+    <string name="theme_picker_amoled">AMOLED 纯黑</string>
+    <string name="theme_picker_light_desc">适合白天</string>
+    <string name="theme_picker_dark_desc">柔和石墨灰</string>
+    <string name="theme_picker_amoled_desc">纯黑省电</string>
+    <string name="theme_picker_follow_title">跟随系统主题</string>
+    <string name="theme_picker_follow_sub">白天浅色，夜间使用所选深色风格</string>
+    <string name="theme_picker_night">夜间</string>
+    <string name="theme_picker_day">白天</string>
+    <string name="theme_picker_follow_hint">选择系统处于深色模式时使用的风格</string>
+    <string name="theme_picker_selected">已选择</string>
+    <string name="theme_picker_preview_cd">%1$s 主题预览</string>
     <string name="settings_appearance_background_section">背景</string>
     <string name="settings_appearance_background_image_title">背景图片</string>
     <string name="settings_appearance_background_video_title">背景视频</string>
@@ -2096,6 +2107,8 @@
     <string name="steam_guard_email">Enter the Steam Guard code sent to %1$s</string>
     <string name="steam_guard_wrong">Wrong code, try again</string>
     <string name="steam_guard_code">Code</string>
+    <string name="steam_guard_approve">请在手机上的 Steam 应用中批准此次登录，正在等待批准…</string>
+    <string name="steam_guard_use_code">改用验证码</string>
     <string name="steam_confirm">Confirm</string>
     <string name="steam_cancel">Cancel</string>
     <string name="steam_signed_in_as">Signed in as %1$s</string>
@@ -2118,4 +2131,10 @@
     <string name="steam_cloud_remote">Cloud</string>
     <string name="steam_cloud_use_local">Keep local</string>
     <string name="steam_cloud_use_remote">Keep cloud</string>
+    <string name="theme_picker_follow_now">当前跟随系统显示：%1$s</string>
+    <string name="announcement_error_title">无法加载公告</string>
+    <string name="error_check_connection">请检查网络连接后重试。</string>
+    <string name="gog_login_unavailable_title">无法打开 GOG 登录页</string>
+    <string name="announcement_detail_hint">选择一条公告在此阅读</string>
+    <string name="control_layout_empty_hint">新建布局，或从文件、商店导入</string>
 </resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.logging.LogFilePolicyTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-12-04T03:42:28.190Z" hostname="DESKTOP-SQMRIVC" time="0.02">
+  <properties/>
+  <testcase name="logcatLogFileNameUsesDateWithoutPid" classname="com.app.ralaunch.core.logging.LogFilePolicyTest" time="0.0"/>
+  <testcase name="appLogFileNameUsesDateWithoutPid" classname="com.app.ralaunch.core.logging.LogFilePolicyTest" time="0.001"/>
+  <testcase name="logFilePredicatesSeparateAppAndLogcatFiles" classname="com.app.ralaunch.core.logging.LogFilePolicyTest" time="0.005"/>
+  <testcase name="retentionOnlySelectsCurrentManagedLogsOlderThanSevenDays" classname="com.app.ralaunch.core.logging.LogFilePolicyTest" time="0.009"/>
+  <testcase name="filenameGenerationIsSafeAcrossConcurrentCallers" classname="com.app.ralaunch.core.logging.LogFilePolicyTest" time="0.005"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -169,7 +169,7 @@ private fun LegalPage(
                     contentScale = ContentScale.Fit
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                Text(stringResource(R.string.main_splash_brand), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.main_splash_brand), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
                     stringResource(R.string.app_version, appVersionName),
                     style = MaterialTheme.typography.bodySmall,

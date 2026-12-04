@@ -3,18 +3,18 @@ package com.app.ralaunch.core.di.service
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
-import android.os.Handler
-import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.fragment.app.DialogFragment
 import com.app.ralaunch.core.common.DynamicColorManager
 import com.app.ralaunch.core.common.SettingsAccess
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.core.config.ThemeConfig
 import com.app.ralaunch.core.di.contract.IThemeManagerServiceV1
 import com.app.ralaunch.core.model.BackgroundType
+import com.app.ralaunch.core.model.DarkThemeStyle
 import com.app.ralaunch.core.model.ThemeMode
+import com.app.ralaunch.core.theme.DesignTokens
+import com.app.ralaunch.core.theme.resolveThemeVariant
 
 /**
  * 主题管理器 - Android 实现
@@ -51,6 +51,28 @@ class ThemeManagerServiceV1(private val activity: AppCompatActivity) : IThemeMan
             ThemeMode.LIGHT ->
                 AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
         }
+    }
+
+    /**
+     * Keeps the system starting window (cold-start splash) on the app's theme, so a cold start
+     * never flashes the other variant (design.md §7.3). The system draws that window before any
+     * app code runs, from the theme stored by [android.window.SplashScreen.setSplashScreenTheme];
+     * calling it whenever the theme changes keeps the stored one current. API 33+ only; older
+     * versions keep the static night-qualified window background.
+     */
+    fun syncStartingWindowTheme(
+        mode: ThemeMode = settingsManager.themeMode,
+        darkStyle: DarkThemeStyle = settingsManager.darkThemeStyle
+    ) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU) return
+        val amoled = darkStyle == DarkThemeStyle.AMOLED
+        val style = when (mode) {
+            ThemeMode.LIGHT -> com.app.ralaunch.R.style.StartingWindow_Light
+            ThemeMode.DARK -> if (amoled) com.app.ralaunch.R.style.StartingWindow_Amoled else com.app.ralaunch.R.style.StartingWindow_Dark
+            ThemeMode.FOLLOW_SYSTEM -> if (amoled) com.app.ralaunch.R.style.StartingWindow_FollowAmoled else com.app.ralaunch.R.style.StartingWindow_FollowDark
+        }
+        runCatching { activity.splashScreen.setSplashScreenTheme(style) }
+            .onFailure { AppLog.w(TAG, "setSplashScreenTheme failed: ${it.message}") }
     }
 
     /**
@@ -119,12 +141,13 @@ class ThemeManagerServiceV1(private val activity: AppCompatActivity) : IThemeMan
 
     private fun applyDefaultBackground() {
         val nightMode = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        val background = if (nightMode == Configuration.UI_MODE_NIGHT_YES) {
-            ColorDrawable(0xFF121212.toInt())
-        } else {
-            ColorDrawable(0xFFF5F5F5.toInt())
-        }
-        activity.window?.setBackgroundDrawable(background)
+        val variant = resolveThemeVariant(
+            settingsManager.themeMode,
+            settingsManager.darkThemeStyle,
+            systemDark = nightMode == Configuration.UI_MODE_NIGHT_YES
+        )
+        val canvas = DesignTokens.palette(variant).bgCanvas.toInt()
+        activity.window?.setBackgroundDrawable(ColorDrawable(canvas))
         AppLog.i(TAG, "默认纯色背景已应用")
     }
 
@@ -159,17 +182,11 @@ class ThemeManagerServiceV1(private val activity: AppCompatActivity) : IThemeMan
         if (!nightModeChanged) return
         if (settingsManager.themeMode != ThemeMode.FOLLOW_SYSTEM) return
 
-        // 先关闭所有对话框
-        activity.supportFragmentManager.fragments.forEach { fragment ->
-            if (fragment is DialogFragment) {
-                fragment.dismissAllowingStateLoss()
-            }
+        // The activity handles uiMode itself: Compose re-reads isSystemInDarkTheme() and
+        // recomposes in place, so no recreate (keeps navigation state, avoids a flash).
+        if (settingsManager.backgroundType == BackgroundType.DEFAULT) {
+            applyDefaultBackground()
         }
-
-        // 延迟重建 Activity
-        Handler(Looper.getMainLooper()).postDelayed({
-            activity.recreate()
-        }, 50)
     }
 
     // ==================== IThemeManagerServiceV1 接口实现 ====================

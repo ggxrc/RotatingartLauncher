@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.gog.ui.components
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,7 +74,7 @@ fun GogGameCard(
                         Icons.Default.SportsEsports,
                         contentDescription = null,
                         modifier = Modifier.size(40.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                        tint = AppTokens.colors.textMuted
                     )
                 }
             }

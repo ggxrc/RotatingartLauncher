@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.editors.ui
 
+import com.app.ralaunch.core.theme.OverlayColors
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -70,7 +71,7 @@ fun ControlEditorScreen(
 
     // 编辑器背景固定用深灰色，模拟游戏中的深色背景
     // 不受浅色/深色主题影响，确保控件（通常为浅色边框/文字）始终清晰可见
-    val backgroundColor = androidx.compose.ui.graphics.Color(0xFF2D2D2D)
+    val backgroundColor = OverlayColors.editorCanvas
 
     LaunchedEffect(isPropertyPanelVisible) {
         if (!isPropertyPanelVisible) {

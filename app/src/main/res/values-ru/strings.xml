@@ -1986,6 +1986,17 @@
     <string name="settings_appearance_theme_mode_light">Свет</string>
     <string name="settings_appearance_theme_color_title">Цвет темы</string>
     <string name="settings_appearance_theme_color_subtitle">Настройте основной цвет приложения</string>
+    <string name="theme_picker_amoled">AMOLED</string>
+    <string name="theme_picker_light_desc">Для дня</string>
+    <string name="theme_picker_dark_desc">Мягкий графит</string>
+    <string name="theme_picker_amoled_desc">Чистый чёрный</string>
+    <string name="theme_picker_follow_title">Как в системе</string>
+    <string name="theme_picker_follow_sub">Днём светлая, ночью — выбранная тёмная</string>
+    <string name="theme_picker_night">Ночью</string>
+    <string name="theme_picker_day">Днём</string>
+    <string name="theme_picker_follow_hint">Выберите стиль для тёмного режима системы</string>
+    <string name="theme_picker_selected">Выбрано</string>
+    <string name="theme_picker_preview_cd">Предпросмотр темы %1$s</string>
     <string name="settings_appearance_background_section">Фон</string>
     <string name="settings_appearance_background_image_title">Фоновое изображение</string>
     <string name="settings_appearance_background_video_title">Фоновое видео</string>
@@ -2057,6 +2068,8 @@
     <string name="steam_guard_email">Enter the Steam Guard code sent to %1$s</string>
     <string name="steam_guard_wrong">Wrong code, try again</string>
     <string name="steam_guard_code">Code</string>
+    <string name="steam_guard_approve">Откройте приложение Steam на телефоне и подтвердите вход. Ожидание подтверждения…</string>
+    <string name="steam_guard_use_code">Ввести код</string>
     <string name="steam_confirm">Confirm</string>
     <string name="steam_cancel">Cancel</string>
     <string name="steam_signed_in_as">Signed in as %1$s</string>
@@ -2079,4 +2092,10 @@
     <string name="steam_cloud_remote">Cloud</string>
     <string name="steam_cloud_use_local">Keep local</string>
     <string name="steam_cloud_use_remote">Keep cloud</string>
+    <string name="theme_picker_follow_now">Сейчас: %1$s, как в системе</string>
+    <string name="announcement_error_title">Не удалось загрузить объявления</string>
+    <string name="error_check_connection">Проверьте подключение к интернету и попробуйте снова.</string>
+    <string name="gog_login_unavailable_title">Не удалось открыть вход в GOG</string>
+    <string name="announcement_detail_hint">Выберите объявление, чтобы прочитать его здесь</string>
+    <string name="control_layout_empty_hint">Создайте раскладку или импортируйте её из файла или магазина</string>
 </resources>

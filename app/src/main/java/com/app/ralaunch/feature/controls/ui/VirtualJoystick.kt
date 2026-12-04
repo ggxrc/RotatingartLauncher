@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -217,19 +218,19 @@ class VirtualJoystick(
 
     private fun initPaints() {
         mBackgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = -0x828283 // 不透明的灰色（RGB: 125, 125, 125）
+            color = DesignTokens.Overlay.JOYSTICK_KNOB_DARK.toInt() // 不透明的灰色（RGB: 125, 125, 125）
             style = Paint.Style.FILL
             alpha = (castedData.opacity * 255).toInt()
         }
 
         mStickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = -0x828283
+            color = DesignTokens.Overlay.JOYSTICK_KNOB_DARK.toInt()
             style = Paint.Style.FILL
             alpha = (castedData.stickOpacity * 255).toInt()
         }
 
         mStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x00000000 // 透明
+            color = android.graphics.Color.TRANSPARENT // 透明
             style = Paint.Style.STROKE
             strokeWidth = 0f
             alpha = (castedData.borderOpacity * 255).toInt()
@@ -332,8 +333,8 @@ class VirtualJoystick(
             // 如果用户设置了非透明的边框颜色，则使用用户设置的；否则自动计算
             val userStrokeColor = castedData.strokeColor
             val hasUserStrokeColor = (userStrokeColor ushr 24) > 0 // alpha > 0
-            val baseStrokeColor = if (hasUserStrokeColor) userStrokeColor else (if (isDarkTheme) Color.WHITE else Color.BLACK)
-            val baseKnobColor = if (isDarkTheme) -0x828283 else Color.LTGRAY.toInt()
+            val baseStrokeColor = if (hasUserStrokeColor) userStrokeColor else (if (isDarkTheme) DesignTokens.Overlay.ON_MEDIA.toInt() else DesignTokens.Overlay.MEDIA_SCRIM.toInt())
+            val baseKnobColor = if (isDarkTheme) DesignTokens.Overlay.JOYSTICK_KNOB_DARK.toInt() else DesignTokens.Overlay.JOYSTICK_KNOB_LIGHT.toInt()
 
             // 绘制底座阴影/发光
             mBackgroundPaint.alpha = (bgAlpha * 0.8f).toInt()
@@ -355,7 +356,7 @@ class VirtualJoystick(
             }
 
             // 绘制摇杆头 (增加按下时的发光感)
-            val knobColor = if (mIsTouching) 0xFF6200EE.toInt() else baseKnobColor
+            val knobColor = if (mIsTouching) DesignTokens.Overlay.JOYSTICK_KNOB_ACTIVE.toInt() else baseKnobColor
             mStickPaint.apply {
                 color = knobColor
                 alpha = knobAlpha
@@ -364,7 +365,7 @@ class VirtualJoystick(
             
             // 摇杆头高光 (保持白色，增加通透感)
             mStrokePaint.apply {
-                color = Color.WHITE
+                color = DesignTokens.Overlay.ON_MEDIA.toInt()
                 alpha = (knobAlpha * 0.4f).toInt()
                 strokeWidth = dpToPx(1f)
             }

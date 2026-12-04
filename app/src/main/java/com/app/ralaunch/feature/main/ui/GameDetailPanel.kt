@@ -1,5 +1,9 @@
 package com.app.ralaunch.feature.main.ui
 
+import com.app.ralaunch.core.theme.AppRadius
+import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
+import androidx.compose.animation.core.tween
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -73,57 +77,29 @@ fun GameDetailPanel(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // 图标 - 带发光背景
+            // Cover
             Box(
                 modifier = Modifier
                     .size(88.dp)
-                    // 发光光晕
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    primaryColor.copy(alpha = 0.2f),
-                                    primaryColor.copy(alpha = 0.05f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = size.maxDimension * 0.8f
-                            ),
-                            radius = size.maxDimension * 0.8f
-                        )
-                    },
+                    .clip(AppRadius.lg)
+                    .background(AppTokens.colors.bgSunken),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f),
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.15f)
-                                )
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (game.iconPathFull != null) {
-                        iconLoader(
-                            game.iconPathFull,
-                            Modifier
-                                .fillMaxSize()
-                                .padding(8.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.SportsEsports,
-                            contentDescription = null,
-                            modifier = Modifier.size(40.dp),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
-                        )
-                    }
+                if (game.iconPathFull != null) {
+                    iconLoader(
+                        game.iconPathFull,
+                        Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)
+                            .clip(AppRadius.md)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.SportsEsports,
+                        contentDescription = null,
+                        modifier = Modifier.size(36.dp),
+                        tint = AppTokens.colors.textMuted
+                    )
                 }
             }
             
@@ -132,8 +108,7 @@ fun GameDetailPanel(
             // 游戏名称
             Text(
                 text = game.displayedName,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
@@ -146,7 +121,7 @@ fun GameDetailPanel(
                 Text(
                     text = desc,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    color = AppTokens.colors.textMuted,
                     textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -207,7 +182,7 @@ fun GameDetailPanel(
             mainIconExpanded = Icons.Default.Close,
             mainContentDescriptionCollapsed = moreOptionsContentDescription,
             mainContentDescriptionExpanded = collapseOptionsContentDescription,
-            mainContainerColorCollapsed = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+            mainContainerColorCollapsed = MaterialTheme.colorScheme.secondaryContainer,
             mainContainerColorExpanded = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
             mainContentColorCollapsed = MaterialTheme.colorScheme.onSecondaryContainer,
             mainContentColorExpanded = MaterialTheme.colorScheme.primary,
@@ -233,8 +208,8 @@ private fun LaunchButton(
 
     // 按下缩放
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) 0.96f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        targetValue = if (isPressed) 0.97f else 1f,
+        animationSpec = tween(120),
         label = "btn_scale"
     )
 
@@ -242,15 +217,10 @@ private fun LaunchButton(
         onClick = onClick,
         modifier = modifier.scale(scale),
         interactionSource = interactionSource,
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = primaryColor
-        ),
-        elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 2.dp,
-            pressedElevation = 0.dp,
-            hoveredElevation = 4.dp
-        ),
+        // Primary button (design.md §8.1): pill, accent fill, no shadow.
+        shape = AppRadius.pill,
+        colors = appPrimaryButtonColors(),
+        elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp, pressedElevation = 0.dp),
         contentPadding = PaddingValues(horizontal = 16.dp)
     ) {
         Icon(

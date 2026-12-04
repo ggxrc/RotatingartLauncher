@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.core.theme.ThemePersistenceTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-04T12:13:39.902Z" hostname="DESKTOP-SQMRIVC" time="0.05">
+  <properties/>
+  <testcase name="light to dark to amoled survives restart" classname="com.app.ralaunch.core.theme.ThemePersistenceTest" time="0.035"/>
+  <testcase name="amoled settings stay readable by older versions" classname="com.app.ralaunch.core.theme.ThemePersistenceTest" time="0.012"/>
+  <testcase name="follow system uses the chosen night style" classname="com.app.ralaunch.core.theme.ThemePersistenceTest" time="0.003"/>
+  <testcase name="settings written before the redesign still load" classname="com.app.ralaunch.core.theme.ThemePersistenceTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

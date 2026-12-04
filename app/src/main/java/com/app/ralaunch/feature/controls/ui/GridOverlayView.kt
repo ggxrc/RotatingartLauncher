@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -19,8 +20,8 @@ class GridOverlayView(context: Context?) : View(context) {
 
     private fun init() {
         // 编辑器背景固定为深色，网格线始终使用浅色
-        val gridColor = 0x33FFFFFF
-        val axisColor = 0x55FFFFFF
+        val gridColor = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 0x33)
+        val axisColor = DesignTokens.withAlpha(DesignTokens.Overlay.ON_MEDIA, 0x55)
 
         // 网格线画笔
         mGridPaint = Paint()

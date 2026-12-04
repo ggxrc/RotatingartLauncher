@@ -3,92 +3,92 @@
     <!-- Material Design 3 颜色系统 -->
 
     <!-- 主色调 (Primary) - 精致的浅蓝色，提升高级感 -->
-    <color name="md_theme_light_primary">#5B8DEF</color>
+    <color name="md_theme_light_primary">#00727C</color>
     <color name="md_theme_light_onPrimary">#FFFFFF</color>
-    <color name="md_theme_light_primaryContainer">#E8F2FF</color>
-    <color name="md_theme_light_onPrimaryContainer">#1E3A5F</color>
+    <color name="md_theme_light_primaryContainer">#D6EFF0</color>
+    <color name="md_theme_light_onPrimaryContainer">#00363B</color>
 
     <!-- 次色调 (Secondary) -->
-    <color name="md_theme_light_secondary">#9965F4</color>
+    <color name="md_theme_light_secondary">#454A55</color>
     <color name="md_theme_light_onSecondary">#FFFFFF</color>
-    <color name="md_theme_light_secondaryContainer">#E0D5FF</color>
-    <color name="md_theme_light_onSecondaryContainer">#1A0052</color>
+    <color name="md_theme_light_secondaryContainer">#EEF0F4</color>
+    <color name="md_theme_light_onSecondaryContainer">#111318</color>
 
     <!-- 三级色 (Tertiary) -->
-    <color name="md_theme_light_tertiary">#4CAF50</color>
+    <color name="md_theme_light_tertiary">#1B7A3E</color>
     <color name="md_theme_light_onTertiary">#FFFFFF</color>
-    <color name="md_theme_light_tertiaryContainer">#C8E6C9</color>
-    <color name="md_theme_light_onTertiaryContainer">#1B5E20</color>
+    <color name="md_theme_light_tertiaryContainer">#EEF0F4</color>
+    <color name="md_theme_light_onTertiaryContainer">#111318</color>
 
     <!-- 错误色 (Error) -->
-    <color name="md_theme_light_error">#B00020</color>
-    <color name="md_theme_light_errorContainer">#FFDAD6</color>
+    <color name="md_theme_light_error">#B3261E</color>
+    <color name="md_theme_light_errorContainer">#FCE4E2</color>
     <color name="md_theme_light_onError">#FFFFFF</color>
-    <color name="md_theme_light_onErrorContainer">#410002</color>
+    <color name="md_theme_light_onErrorContainer">#5C0F0A</color>
 
     <!-- 背景色 (Background) - 使用精致的浅蓝色调 -->
-    <color name="md_theme_light_background">#FAFBFC</color>
-    <color name="md_theme_light_onBackground">#1C1B1F</color>
+    <color name="md_theme_light_background">#F7F8FA</color>
+    <color name="md_theme_light_onBackground">#111318</color>
 
     <!-- 表面色 (Surface) - 使用精致的浅蓝色调，提升高级感 -->
-    <color name="md_theme_light_surface">#FAFBFC</color>
-    <color name="md_theme_light_onSurface">#1C1B1F</color>
-    <color name="md_theme_light_surfaceVariant">#F2F4F8</color>
-    <color name="md_theme_light_onSurfaceVariant">#49454F</color>
-    <color name="md_theme_light_surfaceContainerHighest">#EAECF0</color>
-    <color name="md_theme_light_surfaceContainer">#F5F7FA</color>
-    <color name="md_theme_light_surfaceContainerHigh">#F2F4F8</color>
-    <color name="md_theme_light_surfaceContainerLow">#F7F9FC</color>
+    <color name="md_theme_light_surface">#F7F8FA</color>
+    <color name="md_theme_light_onSurface">#111318</color>
+    <color name="md_theme_light_surfaceVariant">#EEF0F4</color>
+    <color name="md_theme_light_onSurfaceVariant">#454A55</color>
+    <color name="md_theme_light_surfaceContainerHighest">#EEF0F4</color>
+    <color name="md_theme_light_surfaceContainer">#FFFFFF</color>
+    <color name="md_theme_light_surfaceContainerHigh">#FFFFFF</color>
+    <color name="md_theme_light_surfaceContainerLow">#FFFFFF</color>
 
     <!-- 轮廓线 (Outline) - 增强对比度 -->
-    <color name="md_theme_light_outline">#79747E</color>
-    <color name="md_theme_light_outlineVariant">#E0E0E0</color>
+    <color name="md_theme_light_outline">#7D8390</color>
+    <color name="md_theme_light_outlineVariant">#E1E4EA</color>
 
 
     <!-- 暗色主题的 md_theme_dark_* 必须同时在 base 声明：
          只在 values-night 声明会让「非 night 配置下引用这些颜色」直接崩溃，
          lint 也会以 MissingDefaultResource 阻塞 release 构建。
          这里与 values-night/colors.xml 取值一致，夜间配置仍以 values-night 为准。 -->
-    <color name="md_theme_dark_primary">#D0BCFF</color>
-    <color name="md_theme_dark_onPrimary">#381E72</color>
-    <color name="md_theme_dark_primaryContainer">#4F378B</color>
-    <color name="md_theme_dark_onPrimaryContainer">#EADDFF</color>
-    <color name="md_theme_dark_secondary">#CCC2DC</color>
-    <color name="md_theme_dark_onSecondary">#332D41</color>
-    <color name="md_theme_dark_secondaryContainer">#4A4458</color>
-    <color name="md_theme_dark_onSecondaryContainer">#E8DEF8</color>
-    <color name="md_theme_dark_tertiary">#81C784</color>
-    <color name="md_theme_dark_onTertiary">#2E7D32</color>
-    <color name="md_theme_dark_tertiaryContainer">#388E3C</color>
-    <color name="md_theme_dark_onTertiaryContainer">#C8E6C9</color>
-    <color name="md_theme_dark_error">#F2B8B5</color>
-    <color name="md_theme_dark_errorContainer">#8C1D18</color>
-    <color name="md_theme_dark_onError">#601410</color>
-    <color name="md_theme_dark_onErrorContainer">#F9DEDC</color>
-    <color name="md_theme_dark_background">#1C1B1F</color>
-    <color name="md_theme_dark_onBackground">#E6E1E5</color>
-    <color name="md_theme_dark_surface">#1C1B1F</color>
-    <color name="md_theme_dark_onSurface">#E6E1E5</color>
-    <color name="md_theme_dark_surfaceVariant">#49454F</color>
-    <color name="md_theme_dark_onSurfaceVariant">#CAC4D0</color>
-    <color name="md_theme_dark_outline">#938F99</color>
-    <color name="md_theme_dark_outlineVariant">#49454F</color>
+    <color name="md_theme_dark_primary">#62C3C7</color>
+    <color name="md_theme_dark_onPrimary">#062A2D</color>
+    <color name="md_theme_dark_primaryContainer">#163A3D</color>
+    <color name="md_theme_dark_onPrimaryContainer">#BDE9EA</color>
+    <color name="md_theme_dark_secondary">#B3B8C2</color>
+    <color name="md_theme_dark_onSecondary">#181B21</color>
+    <color name="md_theme_dark_secondaryContainer">#272B33</color>
+    <color name="md_theme_dark_onSecondaryContainer">#E8EAEF</color>
+    <color name="md_theme_dark_tertiary">#6FCB8C</color>
+    <color name="md_theme_dark_onTertiary">#06290F</color>
+    <color name="md_theme_dark_tertiaryContainer">#272B33</color>
+    <color name="md_theme_dark_onTertiaryContainer">#E8EAEF</color>
+    <color name="md_theme_dark_error">#FF8E85</color>
+    <color name="md_theme_dark_errorContainer">#3A1A18</color>
+    <color name="md_theme_dark_onError">#3A0905</color>
+    <color name="md_theme_dark_onErrorContainer">#FFD9D5</color>
+    <color name="md_theme_dark_background">#111318</color>
+    <color name="md_theme_dark_onBackground">#E8EAEF</color>
+    <color name="md_theme_dark_surface">#111318</color>
+    <color name="md_theme_dark_onSurface">#E8EAEF</color>
+    <color name="md_theme_dark_surfaceVariant">#272B33</color>
+    <color name="md_theme_dark_onSurfaceVariant">#B3B8C2</color>
+    <color name="md_theme_dark_outline">#737986</color>
+    <color name="md_theme_dark_outlineVariant">#2B2F38</color>
 
     <!-- 浅色主题颜色（向后兼容） -->
     <!-- 背景色 - 使用精致的浅蓝色调 -->
-    <color name="background_primary">#FAFBFC</color>
-    <color name="background_secondary">#F2F4F8</color>
-    <color name="background_card">#FAFBFC</color>
-    <color name="background_sidebar">#EAECF0</color>
+    <color name="background_primary">#F7F8FA</color>
+    <color name="background_secondary">#EEF0F4</color>
+    <color name="background_card">#FFFFFF</color>
+    <color name="background_sidebar">#FFFFFF</color>
     <color name="background_dark">#000000</color>
 
     <!-- 文本颜色 -->
-    <color name="text_primary">#1C1B1F</color>
-    <color name="text_secondary">#49454F</color>
-    <color name="text_hint">#9E9E9E</color>
+    <color name="text_primary">#111318</color>
+    <color name="text_secondary">#454A55</color>
+    <color name="text_hint">#5C6270</color>
 
     <!-- 分隔线 -->
-    <color name="divider">#A4B4D8</color>
+    <color name="divider">#E1E4EA</color>
     
     <!-- 按钮颜色 -->
     <color name="button_secondary">#E0E0E0</color>
@@ -98,9 +98,9 @@
     <color name="selected_item_background">#20BB86FC</color>
     
     <!-- 强调色（紫色系 - 参考 FNALaunch） -->
-    <color name="accent_primary">#BB86FC</color>
+    <color name="accent_primary">#00727C</color>
     <color name="accent_primary_light">#30BB86FC</color>
-    <color name="accent_secondary">#9965F4</color>
+    <color name="accent_secondary">#454A55</color>
     <color name="accent_green">#4CAF50</color>
     
     <!-- 渐变色（用于背景） -->
@@ -131,4 +131,11 @@
     <color name="status_update">#FF9800</color>
     <color name="status_downloading">#2196F3</color>
     <color name="status_installing">#9C27B0</color>
+    <!-- Cold-start window (design.md §7.3): bg.canvas of each variant. The *_follow colors
+         resolve per system night mode for "Seguir tema do sistema". -->
+    <color name="starting_canvas_light">#F7F8FA</color>
+    <color name="starting_canvas_dark">#111318</color>
+    <color name="starting_canvas_amoled">#000000</color>
+    <color name="starting_canvas_follow_dark">#F7F8FA</color>
+    <color name="starting_canvas_follow_amoled">#F7F8FA</color>
 </resources>

@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls
 
+import com.app.ralaunch.core.theme.DesignTokens
 import com.app.ralaunch.feature.controls.textures.ButtonTextureConfig
 import com.app.ralaunch.feature.controls.textures.JoystickTextureConfig
 import com.app.ralaunch.feature.controls.textures.MouseWheelTextureConfig
@@ -443,9 +444,9 @@ sealed class ControlData {
     var opacity: Float = 0.35f // 0.0 - 1.0 (背景透明度，默认35%半透明)
     var borderOpacity: Float = 0.5f // 0.0 - 1.0 (边框透明度，默认50%)
     var textOpacity: Float = 0.9f // 0.0 - 1.0 (文本透明度，默认90%)
-    var textColor: Int = 0xFFFFFFFF.toInt() // 纯白文字，最佳可读性
-    var bgColor: Int = 0xFF2A2A2A.toInt() // 深灰背景，在游戏画面上对比度好
-    var strokeColor: Int = 0xFFAAAAAA.toInt() // 浅灰边框
+    var textColor: Int = DesignTokens.Overlay.CONTROL_TEXT.toInt() // 纯白文字，最佳可读性
+    var bgColor: Int = DesignTokens.Overlay.CONTROL_BG.toInt() // 深灰背景，在游戏画面上对比度好
+    var strokeColor: Int = DesignTokens.Overlay.CONTROL_STROKE.toInt() // 浅灰边框
     var strokeWidth: Float = 1.5f // dp单位
     var cornerRadius: Float = 8f // dp单位，适度圆角
     var isVisible: Boolean = true
@@ -616,7 +617,7 @@ sealed class ControlData {
         var allowDiagonal: Boolean = true
         
         /** 按钮激活颜色 */
-        var activeColor: Int = 0xCCFFFFFF.toInt()
+        var activeColor: Int = DesignTokens.Overlay.CONTROL_ACTIVE.toInt()
         
         /** 显示方向标签（↑↓←→） */
         var showLabels: Boolean = false
@@ -672,10 +673,10 @@ sealed class ControlData {
         var showDividers: Boolean = true
         
         /** 扇区分隔线颜色 */
-        var dividerColor: Int = 0x66FFFFFF.toInt()
+        var dividerColor: Int = DesignTokens.Overlay.RADIAL_DIVIDER.toInt()
         
         /** 选中扇区高亮颜色 */
-        var selectedColor: Int = 0x99FFFFFF.toInt()
+        var selectedColor: Int = DesignTokens.Overlay.RADIAL_SELECTED.toInt()
         
         /** 轮盘纹理配置 */
         var texture: RadialMenuTextureConfig = RadialMenuTextureConfig()

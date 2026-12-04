@@ -1,5 +1,18 @@
 package com.app.ralaunch.feature.main.ui
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Button
+import com.app.ralaunch.core.ui.component.SkeletonBlock
+import com.app.ralaunch.core.theme.AppRadius
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.tween
@@ -58,14 +71,19 @@ fun GameListContent(
         modifier = modifier
             .fillMaxSize()
             .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        horizontalArrangement = Arrangement.spacedBy(0.dp) // the grid's 12 dp end padding is the gutter
     ) {
         // ===== 左侧面板 - 游戏网格 =====
-        Box(
+        Column(
             modifier = Modifier
                 .weight(0.62f)
                 .fillMaxHeight()
         ) {
+            // the row pads 12 dp; 12 more puts the title on the shared 24 dp line
+            com.app.ralaunch.core.ui.component.PageTitle(
+                text = stringResource(R.string.game_list_title),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 0.dp)
+            )
             GameGridSection(
                 games = games,
                 selectedGame = selectedGame,
@@ -74,7 +92,7 @@ fun GameListContent(
                 onAddClick = onAddClick,
                 isLoading = isLoading,
                 iconLoader = iconLoader,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.weight(1f).fillMaxWidth()
             )
         }
 
@@ -83,8 +101,8 @@ fun GameListContent(
             modifier = Modifier
                 .weight(0.38f)
                 .fillMaxHeight()
-                .padding(vertical = 12.dp),
-            shape = RoundedCornerShape(20.dp),
+                .padding(top = 16.dp, bottom = 24.dp, end = 12.dp),
+            shape = AppRadius.lg,
             blurEnabled = true,
             showBorder = true
         ) {
@@ -112,18 +130,20 @@ private fun GameGridSection(
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier) {
-        if (games.isEmpty() && !isLoading) {
+        if (games.isEmpty() && isLoading) {
+            GameGridSkeleton()
+        } else if (games.isEmpty()) {
             EmptyGameListContent(
                 onAddClick = onAddClick,
             )
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 160.dp),
+                columns = GridCells.Adaptive(minSize = 104.dp),
                 contentPadding = PaddingValues(
                     start = 12.dp,
                     end = 12.dp,
                     top = 12.dp,
-                    bottom = 12.dp
+                    bottom = 24.dp
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -149,8 +169,8 @@ private fun GameGridSection(
             }
         }
 
-        if (isLoading) {
-            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+        if (isLoading && games.isNotEmpty()) {
+            LinearProgressIndicator(modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter))
         }
     }
 }
@@ -194,133 +214,99 @@ private fun DetailSection(
 }
 
 /**
- * 空选择状态组件 - 带发光图标
+ * Empty selection (design.md §8.12): muted icon + one instruction, no glow.
  */
 @Composable
 fun EmptySelectionContent(
     modifier: Modifier = Modifier
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-
+    val colors = AppTokens.colors
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(80.dp)
-                // 柔和发光
-                .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                primaryColor.copy(alpha = 0.15f),
-                                primaryColor.copy(alpha = 0.03f),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = size.maxDimension * 0.8f
-                        ),
-                        radius = size.maxDimension * 0.8f
-                    )
-                }
-                .clip(RoundedCornerShape(20.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.TouchApp,
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = primaryColor.copy(alpha = 0.55f)
-            )
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = stringResource(R.string.main_no_game_selected),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        Icon(
+            imageVector = Icons.Default.TouchApp,
+            contentDescription = null,
+            modifier = Modifier.size(32.dp),
+            tint = colors.textMuted
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = stringResource(R.string.main_select_game),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+            style = MaterialTheme.typography.bodyLarge,
+            color = colors.textSecondary
         )
     }
 }
 
 /**
- * 空游戏列表组件 - 带发光图标
+ * Empty library (design.md §8.12): what to do + the action that does it.
  */
 @Composable
 fun EmptyGameListContent(
     onAddClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-
+    val colors = AppTokens.colors
     Box(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier
-                    .size(80.dp)
-                    // 柔和发光
-                    .drawBehind {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    primaryColor.copy(alpha = 0.15f),
-                                    primaryColor.copy(alpha = 0.03f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = size.maxDimension * 0.8f
-                            ),
-                            radius = size.maxDimension * 0.8f
-                        )
-                    }
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.SportsEsports,
-                    contentDescription = null,
-                    modifier = Modifier.size(40.dp),
-                    tint = primaryColor.copy(alpha = 0.55f)
-                )
-            }
-            Spacer(modifier = Modifier.height(20.dp))
+            Icon(
+                imageVector = Icons.Default.SportsEsports,
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = colors.textMuted
+            )
+            Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.patch_no_games),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.headlineSmall,
+                color = colors.textPrimary
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = stringResource(R.string.main_empty_game_list_hint),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                color = colors.textSecondary
             )
-            Spacer(modifier = Modifier.height(24.dp))
-            FilledTonalButton(
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(
                 onClick = onAddClick,
-                shape = RoundedCornerShape(14.dp)
+                colors = com.app.ralaunch.core.ui.component.appPrimaryButtonColors(),
+                modifier = Modifier.heightIn(min = com.app.ralaunch.core.ui.component.AppButtonHeight)
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.main_add_game))
+            }
+        }
+    }
+}
+
+/** Loading state of the library: card-shaped skeletons (design.md §8.11). */
+@Composable
+private fun GameGridSkeleton() {
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(minSize = 104.dp),
+        contentPadding = PaddingValues(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        userScrollEnabled = false,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        items(8) {
+            Column {
+                SkeletonBlock(modifier = Modifier.fillMaxWidth().aspectRatio(1f), shape = AppRadius.lg)
+                Spacer(modifier = Modifier.height(10.dp))
+                SkeletonBlock(modifier = Modifier.fillMaxWidth(0.6f).height(14.dp))
             }
         }
     }

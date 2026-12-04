@@ -1,5 +1,13 @@
 package com.app.ralaunch.feature.settings.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Error
+import androidx.compose.ui.text.withStyle
+import com.app.ralaunch.core.theme.AppTokens
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -7,6 +15,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.layout.Arrangement
@@ -217,7 +226,7 @@ private fun SettingsPaneColumn(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(start = 24.dp, top = 16.dp, end = 24.dp, bottom = 24.dp), // design.md §5 page margin, compact top line
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
@@ -226,15 +235,6 @@ private fun SettingsPaneColumn(
 @Composable
 private fun languageLabel(languageCode: String): String {
     return LocaleManager.getLanguageDisplayName(languageCode)
-}
-
-@Composable
-private fun themeModeLabel(mode: ThemeMode): String {
-    return when (mode) {
-        ThemeMode.FOLLOW_SYSTEM -> androidStringResource(R.string.settings_appearance_theme_mode_system)
-        ThemeMode.DARK -> androidStringResource(R.string.settings_appearance_theme_mode_dark)
-        ThemeMode.LIGHT -> androidStringResource(R.string.settings_appearance_theme_mode_light)
-    }
 }
 
 @Composable
@@ -269,18 +269,13 @@ private fun AppearanceSettingsPane(
     with(uiState) {
         SettingsPaneColumn {
             SettingsSection(title = androidStringResource(R.string.settings_appearance_theme_section)) {
-                ClickableSettingItem(
-                    title = androidStringResource(R.string.settings_appearance_theme_mode_title),
-                    subtitle = androidStringResource(R.string.settings_appearance_theme_mode_subtitle),
-                    value = themeModeLabel(themeMode),
-                    icon = Icons.Default.DarkMode,
-                    onClick = {
-                        val nextModeIndex = (ThemeMode.entries.indexOf(themeMode) + 1) % ThemeMode.entries.size
-                        val nextMode = ThemeMode.entries[nextModeIndex]
-                        SettingsAccess.themeMode = nextMode
-                        viewModel.onEvent(SettingsEvent.SetThemeMode(nextMode))
-                        AppThemeState.updateThemeMode(nextMode)
-                        recreateActivityForUiRefresh(activity)
+                ThemePicker(
+                    themeMode = themeMode,
+                    darkStyle = darkThemeStyle,
+                    themeColor = themeColor,
+                    systemDark = isSystemInDarkTheme(),
+                    onThemeChange = { mode, style ->
+                        viewModel.onEvent(SettingsEvent.SetTheme(mode, style))
                     }
                 )
 
@@ -798,20 +793,41 @@ private fun LauncherSettingsPane(
     SettingsPaneColumn {
         SettingsSection(title = androidStringResource(R.string.settings_launcher_assets_section)) {
             if (assetStatusSummary.isNotEmpty()) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = MaterialTheme.shapes.small
-                ) {
-                    Text(
-                        text = assetStatusSummary,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(12.dp),
-                        fontFamily = FontFamily.Monospace
-                    )
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Status marks carry the status colors; the rest is regular body text.
+                    val tokens = com.app.ralaunch.core.theme.AppTokens.colors
+                    val summary = assetStatusSummary.trim()
+                    // Leading ✓ / ✗ marks become status icons (the glyphs fall back to a color emoji font).
+                    Column(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    ) {
+                        summary.lines().filter { it.isNotBlank() }.forEach { line ->
+                            val trimmed = line.trim()
+                            val ok = trimmed.startsWith("✓") || trimmed.startsWith("✔")
+                            val bad = trimmed.startsWith("✗") || trimmed.startsWith("✘")
+                            Row(
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (ok || bad) {
+                                    Icon(
+                                        imageVector = if (ok) Icons.Default.CheckCircle else Icons.Default.Error,
+                                        contentDescription = null,
+                                        tint = if (ok) tokens.statusSuccess else tokens.statusError,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(16.dp))
+                                }
+                                Text(
+                                    text = if (ok || bad) trimmed.drop(1).trim() else trimmed,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = tokens.textPrimary
+                                )
+                            }
+                        }
+                    }
                 }
+                SettingsDivider()
             }
 
             ClickableSettingItem(
@@ -1218,12 +1234,21 @@ private fun AboutSettingsPane(
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(48.dp)
-                    )
+                    // Decorative app mark: neutral well, not the accent (accent = action/selection only).
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(com.app.ralaunch.core.theme.AppRadius.md)
+                            .background(com.app.ralaunch.core.theme.AppTokens.colors.bgSunken),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Info,
+                            contentDescription = null,
+                            tint = com.app.ralaunch.core.theme.AppTokens.colors.textSecondary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.width(16.dp))
 
@@ -1231,7 +1256,7 @@ private fun AboutSettingsPane(
                         Text(
                             text = androidStringResource(R.string.app_name),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = "${androidStringResource(R.string.about_version_label)} $appVersion",
@@ -1242,7 +1267,7 @@ private fun AboutSettingsPane(
                             Text(
                                 text = "${androidStringResource(R.string.about_build_label)} $buildInfo",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                color = AppTokens.colors.textMuted
                             )
                         }
                     }

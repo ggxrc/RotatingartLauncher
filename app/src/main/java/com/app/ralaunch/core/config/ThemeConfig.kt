@@ -17,9 +17,9 @@ data class ThemeConfig(
     val useDynamicColors: Boolean = true
 ) {
     companion object {
-        const val DEFAULT_PRIMARY_COLOR = 0xFF6750A4.toInt()
-        const val DEFAULT_BACKGROUND_COLOR = 0xFFF5F5F5.toInt()
-        const val DEFAULT_DARK_BACKGROUND_COLOR = 0xFF121212.toInt()
+        const val DEFAULT_PRIMARY_COLOR = com.app.ralaunch.core.theme.DesignTokens.DEFAULT_ACCENT_SEED
+        val DEFAULT_BACKGROUND_COLOR = com.app.ralaunch.core.theme.DesignTokens.Light.bgCanvas.toInt()
+        val DEFAULT_DARK_BACKGROUND_COLOR = com.app.ralaunch.core.theme.DesignTokens.Dark.bgCanvas.toInt()
 
         val Default = ThemeConfig()
     }

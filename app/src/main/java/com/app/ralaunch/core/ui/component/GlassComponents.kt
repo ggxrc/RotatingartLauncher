@@ -1,5 +1,10 @@
 package com.app.ralaunch.core.ui.component
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import com.app.ralaunch.core.model.BackgroundType
+import com.app.ralaunch.core.theme.AppThemeState
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,24 +53,22 @@ fun GlassSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val hazeState = LocalHazeState.current
-    val extendedColors = RaLaunchTheme.extendedColors
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val colors = AppTokens.colors
+    val backgroundType by AppThemeState.backgroundType.collectAsState()
+    // Blur only when there is user art behind (design.md §1); otherwise a solid token surface.
+    val customBackground = backgroundType != BackgroundType.DEFAULT
 
-    val hazeModifier = if (hazeState != null && blurEnabled) {
+    val hazeModifier = if (customBackground && hazeState != null && blurEnabled) {
         Modifier.hazeChild(
             state = hazeState,
-            style = HazeMaterials.thin(surfaceColor)
+            style = HazeMaterials.thin(colors.bgSurface)
         )
     } else {
-        Modifier.background(extendedColors.glassOverlay)
+        Modifier.background(surfaceFill())
     }
 
-    val borderModifier = if (showBorder) {
-        Modifier.border(
-            width = 0.5.dp,
-            color = extendedColors.glassBorder,
-            shape = shape
-        )
+    val borderModifier = if (showBorder && colors.usesHairlineElevation) {
+        Modifier.border(width = 1.dp, color = colors.borderSubtle, shape = shape)
     } else {
         Modifier
     }
@@ -92,24 +95,22 @@ fun GlassSurfaceRegular(
     content: @Composable BoxScope.() -> Unit
 ) {
     val hazeState = LocalHazeState.current
-    val extendedColors = RaLaunchTheme.extendedColors
-    val surfaceColor = MaterialTheme.colorScheme.surface
+    val colors = AppTokens.colors
+    val backgroundType by AppThemeState.backgroundType.collectAsState()
+    // Blur only when there is user art behind (design.md §1); otherwise a solid token surface.
+    val customBackground = backgroundType != BackgroundType.DEFAULT
 
-    val hazeModifier = if (hazeState != null && blurEnabled) {
+    val hazeModifier = if (customBackground && hazeState != null && blurEnabled) {
         Modifier.hazeChild(
             state = hazeState,
-            style = HazeMaterials.regular(surfaceColor)
+            style = HazeMaterials.regular(colors.bgSurface)
         )
     } else {
-        Modifier.background(extendedColors.glassSurface)
+        Modifier.background(surfaceFill())
     }
 
-    val borderModifier = if (showBorder) {
-        Modifier.border(
-            width = 0.5.dp,
-            color = extendedColors.glassBorder,
-            shape = shape
-        )
+    val borderModifier = if (showBorder && colors.usesHairlineElevation) {
+        Modifier.border(width = 1.dp, color = colors.borderSubtle, shape = shape)
     } else {
         Modifier
     }
@@ -239,11 +240,12 @@ fun Modifier.shimmerEffect(
 ): Modifier = composed {
     if (!enabled) return@composed this
 
+    val highlight = AppTokens.colors.skeletonHighlight
     val shimmerColors = listOf(
         Color.Transparent,
-        Color.White.copy(alpha = 0.12f),
-        Color.White.copy(alpha = 0.2f),
-        Color.White.copy(alpha = 0.12f),
+        highlight.copy(alpha = 0.12f),
+        highlight.copy(alpha = 0.2f),
+        highlight.copy(alpha = 0.12f),
         Color.Transparent
     )
 

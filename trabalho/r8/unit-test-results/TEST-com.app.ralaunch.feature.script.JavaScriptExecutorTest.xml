@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.app.ralaunch.feature.script.JavaScriptExecutorTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-12-04T13:12:34.215Z" hostname="DESKTOP-SQMRIVC" time="0.144">
+  <properties/>
+  <testcase name="invokes methods on bound java objects" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.128"/>
+  <testcase name="coerces result to requested java type" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.002"/>
+  <testcase name="returns null from typed execute when result undefined" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.002"/>
+  <testcase name="returns null for undefined result" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.001"/>
+  <testcase name="infers type from reified overload" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.001"/>
+  <testcase name="injects bindings into scope" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.001"/>
+  <testcase name="does not leak bindings between evaluations" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.002"/>
+  <testcase name="executes script file directly" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.005"/>
+  <testcase name="evaluates simple expression" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.001"/>
+  <testcase name="does not leak globals between evaluations" classname="com.app.ralaunch.feature.script.JavaScriptExecutorTest" time="0.001"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

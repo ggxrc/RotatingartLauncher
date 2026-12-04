@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.editors.ui
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -185,7 +186,7 @@ fun MultiplayerDialog(
                                 Text(
                                     text = stringResource(R.string.control_editor_multiplayer_menu),
                                     style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                             }
@@ -361,7 +362,7 @@ private fun MultiplayerOptionItem(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
                 )
                 Text(
@@ -399,7 +400,7 @@ private fun UnavailableContent(
         Text(
             text = stringResource(R.string.control_editor_multiplayer_unavailable),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -492,7 +493,7 @@ private fun CreateRoomDialogContent(
                 Text(
                     text = stringResource(R.string.control_editor_multiplayer_room_created),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(modifier = Modifier.height(16.dp))
@@ -516,7 +517,7 @@ private fun CreateRoomDialogContent(
                         Text(
                             text = generatedInviteCode,
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
@@ -547,7 +548,7 @@ private fun CreateRoomDialogContent(
                         } else {
                             stringResource(R.string.control_editor_multiplayer_copy_invite_code)
                         },
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
                 
@@ -576,7 +577,7 @@ private fun CreateRoomDialogContent(
                 Text(
                     text = stringResource(R.string.control_editor_multiplayer_auto_create_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = AppTokens.colors.textMuted
                 )
             }
         }
@@ -601,7 +602,7 @@ private fun JoinRoomDialogContent(
         Text(
             text = stringResource(R.string.control_editor_multiplayer_enter_invite_code),
             style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
         
@@ -611,7 +612,7 @@ private fun JoinRoomDialogContent(
             placeholder = {
                 Text(
                     stringResource(R.string.control_editor_multiplayer_invite_code_placeholder),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    color = AppTokens.colors.textMuted
                 )
             },
             singleLine = true,
@@ -629,7 +630,7 @@ private fun JoinRoomDialogContent(
                     Icon(
                         Icons.Default.ContentPaste,
                         contentDescription = stringResource(R.string.control_editor_paste),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        tint = AppTokens.colors.textMuted
                     )
                 }
             }
@@ -669,7 +670,7 @@ private fun JoinRoomDialogContent(
             ) {
                 Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.control_editor_join), fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.control_editor_join), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -753,7 +754,7 @@ private fun ConnectedDialogContent(
                 Text(
                     text = stringResource(R.string.control_editor_multiplayer_connected),
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.tertiary
                 )
             }
@@ -860,7 +861,7 @@ private fun ConnectedDialogContent(
                         Text(
                             text = gameAddress,
                             style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         IconButton(
@@ -872,7 +873,7 @@ private fun ConnectedDialogContent(
                             Icon(
                                 Icons.Default.ContentCopy,
                                 contentDescription = stringResource(R.string.copy),
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                                tint = AppTokens.colors.textMuted
                             )
                         }
                     }

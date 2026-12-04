@@ -16,6 +16,7 @@ import com.app.ralaunch.core.logging.service.AndroidFileLogger
 import com.app.ralaunch.core.common.util.DensityAdapter
 import com.app.ralaunch.core.common.util.LocaleManager
 import com.app.ralaunch.core.model.ThemeMode
+import com.app.ralaunch.core.theme.AppThemeState
 import com.app.ralaunch.core.platform.android.service.RefreshRateService
 import com.app.ralaunch.feature.controls.textures.TextureLoader
 import com.app.ralaunch.feature.patch.data.PatchManager
@@ -123,6 +124,18 @@ class RaLaunchApp : Application(), KoinComponent {
                 ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
             }
             AppCompatDelegate.setDefaultNightMode(nightMode)
+            // Hydrate the Compose theme state synchronously so the first frame of any activity
+            // (in any process) already uses the persisted theme.
+            AppThemeState.initializeState(
+                themeMode = settingsManager.themeMode,
+                darkThemeStyle = settingsManager.darkThemeStyle,
+                themeColor = settingsManager.themeColor,
+                backgroundType = settingsManager.backgroundType,
+                backgroundImagePath = settingsManager.backgroundImagePath,
+                backgroundVideoPath = settingsManager.backgroundVideoPath,
+                backgroundOpacity = settingsManager.backgroundOpacity,
+                videoPlaybackSpeed = settingsManager.videoPlaybackSpeed
+            )
         } catch (e: Exception) {
             AppLog.e(TAG, "Failed to apply theme: ${e.message}")
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)

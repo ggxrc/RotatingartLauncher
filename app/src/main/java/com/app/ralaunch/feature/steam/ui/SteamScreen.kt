@@ -29,6 +29,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.DialogProperties
+import com.app.ralaunch.core.theme.AppTokens
 import com.app.ralaunch.R
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
@@ -178,7 +181,7 @@ private fun GameDownloadButton(
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(label))
     }
-    Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(hint), style = MaterialTheme.typography.bodySmall, color = AppTokens.colors.textSecondary)
 }
 
 
@@ -190,26 +193,50 @@ private fun GuardDialog(
 ) {
     var code by androidx.compose.runtime.remember { mutableStateOf("") }
     val c = state.challenge
+    val approval = c.type == SteamGuardType.DEVICE_CONFIRMATION
+    // Na aprovação pelo app o código é só a segunda opção; um código errado já reabre o campo.
+    var codeRequested by androidx.compose.runtime.remember { mutableStateOf(false) }
+    val useCode = !approval || codeRequested || c.previousCodeWrong
     AlertDialog(
+        // Só "Cancelar" (ou voltar) encerra o login: um toque fora fechava o modal sem querer.
         onDismissRequest = onCancel,
+        properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text("Steam Guard") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    if (c.type == SteamGuardType.EMAIL_CODE)
-                        stringResource(R.string.steam_guard_email, c.emailHint ?: "")
-                    else stringResource(R.string.steam_guard_device)
-                )
-                if (c.previousCodeWrong) {
-                    Text(stringResource(R.string.steam_guard_wrong), color = MaterialTheme.colorScheme.error)
+                if (approval) {
+                    Text(stringResource(R.string.steam_guard_approve))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
-                OutlinedTextField(
-                    value = code, onValueChange = { code = it.uppercase() }, singleLine = true,
-                    label = { Text(stringResource(R.string.steam_guard_code)) }
-                )
+                if (useCode) {
+                    Text(
+                        when (c.type) {
+                            SteamGuardType.EMAIL_CODE -> stringResource(R.string.steam_guard_email, c.emailHint ?: "")
+                            else -> stringResource(R.string.steam_guard_device)
+                        },
+                        color = if (approval) AppTokens.colors.textSecondary else Color.Unspecified
+                    )
+                    if (c.previousCodeWrong) {
+                        Text(stringResource(R.string.steam_guard_wrong), color = MaterialTheme.colorScheme.error)
+                    }
+                    OutlinedTextField(
+                        value = code, onValueChange = { code = it.uppercase() }, singleLine = true,
+                        label = { Text(stringResource(R.string.steam_guard_code)) }
+                    )
+                } else {
+                    TextButton(onClick = { codeRequested = true }) {
+                        Text(stringResource(R.string.steam_guard_use_code))
+                    }
+                }
             }
         },
-        confirmButton = { TextButton(onClick = { onSubmit(code) }) { Text(stringResource(R.string.steam_confirm)) } },
+        confirmButton = {
+            if (useCode) {
+                TextButton(onClick = { onSubmit(code) }, enabled = code.isNotBlank()) {
+                    Text(stringResource(R.string.steam_confirm))
+                }
+            }
+        },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.steam_cancel)) } }
     )
 }

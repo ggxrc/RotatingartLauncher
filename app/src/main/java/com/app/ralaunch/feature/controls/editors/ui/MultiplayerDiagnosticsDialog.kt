@@ -101,7 +101,7 @@ fun MultiplayerDiagnosticsDialog(
                         Text(
                             text = stringResource(R.string.control_editor_multiplayer_diagnostics),
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }

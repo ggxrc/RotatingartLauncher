@@ -14,7 +14,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.app.ralaunch.R
 import com.app.ralaunch.core.di.service.PermissionManagerServiceV1
 import com.app.ralaunch.core.platform.AppConstants
-import com.app.ralaunch.core.theme.RaLaunchTheme
+import com.app.ralaunch.core.theme.RaLaunchAppTheme
 import com.app.ralaunch.feature.init.vm.InitializationEffect
 import com.app.ralaunch.feature.init.vm.InitializationViewModel
 import com.app.ralaunch.feature.main.ui.MainActivityCompose
@@ -71,7 +71,7 @@ class InitializationActivity : ComponentActivity() {
                 }
             }
 
-            RaLaunchTheme {
+            RaLaunchAppTheme {
                 InitializationScreen(
                     uiState = uiState,
                     appVersionName = viewModel.appVersionName,

@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.controls.editors
 
+import com.app.ralaunch.core.theme.DesignTokens
 import android.app.AlertDialog
 import android.content.Context
 import android.content.DialogInterface
@@ -69,8 +70,8 @@ object ControlEditorOperations {
         joystick.width = 0.45f
         joystick.height = 0.45f
         joystick.opacity = 0.25f
-        joystick.bgColor = 0xFF1A1A1A.toInt()
-        joystick.strokeColor = 0xFF888888.toInt()
+        joystick.bgColor = DesignTokens.Overlay.JOYSTICK_BG.toInt()
+        joystick.strokeColor = DesignTokens.Overlay.JOYSTICK_STROKE.toInt()
         joystick.strokeWidth = 1.5f
         joystick.cornerRadius = 225f
         joystick.stickOpacity = 0.7f

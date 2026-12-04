@@ -3,15 +3,15 @@
     <!-- Material Design 3 颜色 - 浅色主题 -->
 
     <!-- Surface 颜色 -->
-    <color name="md3_surface_container">#F3EDF7</color>
-    <color name="md3_surface_container_low">#F7F2FA</color>
-    <color name="md3_surface_container_highest">#E6E0E9</color>
+    <color name="md3_surface_container">#FFFFFF</color>
+    <color name="md3_surface_container_low">#FFFFFF</color>
+    <color name="md3_surface_container_highest">#EEF0F4</color>
 
     <!-- Primary Container -->
-    <color name="md3_primary_container">#E8DEF8</color>
-    <color name="md3_on_primary_container">#21005D</color>
+    <color name="md3_primary_container">#D6EFF0</color>
+    <color name="md3_on_primary_container">#00363B</color>
 
     <!-- Secondary Container -->
-    <color name="md3_secondary_container">#E8DEF8</color>
-    <color name="md3_on_secondary_container">#1D192B</color>
+    <color name="md3_secondary_container">#EEF0F4</color>
+    <color name="md3_on_secondary_container">#111318</color>
 </resources>

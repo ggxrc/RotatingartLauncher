@@ -216,7 +216,7 @@ private fun OlympusHeader(state: OlympusUiState, onBack: () -> Unit, onPlay: () 
             Text(
                 stringResource(R.string.olympus_title),
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = state.gameName + " · " + everestLabel(state.installedEverest),

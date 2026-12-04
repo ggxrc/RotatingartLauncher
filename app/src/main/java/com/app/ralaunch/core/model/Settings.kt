@@ -17,6 +17,17 @@ enum class ThemeMode(val value: Int) {
 }
 
 /**
+ * Dark-theme style. Kept separate from [ThemeMode] so settings files stay readable by older
+ * versions (AMOLED is stored as `themeMode = DARK` + `darkThemeStyle = AMOLED`).
+ * Also used as the night style when [ThemeMode.FOLLOW_SYSTEM] is active.
+ */
+@Serializable
+enum class DarkThemeStyle {
+    STANDARD,
+    AMOLED
+}
+
+/**
  * 背景类型
  */
 @Serializable
@@ -82,9 +93,10 @@ enum class KeyboardType(val value: String, val displayName: String) {
 data class AppSettings(
     // 外观设置
     var themeMode: ThemeMode = ThemeMode.LIGHT,
-    var themeColor: Int = 0xFF6750A4.toInt(),
+    var darkThemeStyle: DarkThemeStyle = DarkThemeStyle.STANDARD,
+    var themeColor: Int = com.app.ralaunch.core.theme.DesignTokens.DEFAULT_ACCENT_SEED,
     var backgroundType: BackgroundType = BackgroundType.DEFAULT,
-    var backgroundColor: Int = 0xFFFFFFFF.toInt(),
+    var backgroundColor: Int = com.app.ralaunch.core.theme.DesignTokens.Light.bgSurface.toInt(),
     var backgroundImagePath: String = "",
     var backgroundVideoPath: String = "",
     var backgroundOpacity: Int = 0,

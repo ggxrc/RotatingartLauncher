@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.gog.ui.components
 
+import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.*
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -190,8 +191,8 @@ private fun DownloadDialogHeader(
             Text(
                 text = gameName,
                 style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
+                fontWeight = FontWeight.SemiBold,
+                color = AppTokens.colors.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -214,7 +215,7 @@ private fun DownloadDialogHeader(
             }
 
             IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.Close, stringResource(R.string.close), tint = Color.White)
+                Icon(Icons.Default.Close, stringResource(R.string.close), tint = AppTokens.colors.textPrimary)
             }
         }
     }
@@ -237,7 +238,7 @@ private fun GameVersionPanel(
                 text = stringResource(R.string.gog_select_game_version),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                color = AppTokens.colors.textPrimary
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -305,7 +306,7 @@ private fun RightPanel(
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = Color.White,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
                 disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
             )
         ) {
@@ -313,7 +314,7 @@ private fun RightPanel(
                 painter = painterResource(R.drawable.ic_gog_download),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = Color.White
+                tint = MaterialTheme.colorScheme.onPrimary
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
@@ -353,7 +354,7 @@ private fun GameFileItem(
                 modifier = Modifier.size(20.dp),
                 colors = RadioButtonDefaults.colors(
                     selectedColor = MaterialTheme.colorScheme.primary,
-                    unselectedColor = Color.White.copy(alpha = 0.5f)
+                    unselectedColor = AppTokens.colors.textSecondary
                 )
             )
 
@@ -364,14 +365,14 @@ private fun GameFileItem(
                     text = gameFile.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Medium,
-                    color = Color.White,
+                    color = AppTokens.colors.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(gameFile.version, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
-                    Text("•", color = Color.White.copy(alpha = 0.4f))
-                    Text(gameFile.getSizeFormatted(), style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.6f))
+                    Text(gameFile.version, style = MaterialTheme.typography.bodySmall, color = AppTokens.colors.textSecondary)
+                    Text("•", color = AppTokens.colors.textMuted)
+                    Text(gameFile.getSizeFormatted(), style = MaterialTheme.typography.bodySmall, color = AppTokens.colors.textSecondary)
                 }
             }
         }
@@ -391,7 +392,7 @@ private fun ModLoaderVersionSelector(
             text = stringResource(R.string.gog_select_modloader_version, modLoaderRule.name),
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = Color.White
+            color = AppTokens.colors.textPrimary
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -414,7 +415,7 @@ private fun ModLoaderVersionSelector(
                     Text(
                         text = selectedVersion?.version ?: stringResource(R.string.gog_select_version),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White
+                        color = AppTokens.colors.textPrimary
                     )
                     if (selectedVersion?.stable == true) {
                         Text(stringResource(R.string.runtime_version_stable), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
@@ -423,7 +424,7 @@ private fun ModLoaderVersionSelector(
                 Icon(
                     if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                     null,
-                    tint = Color.White.copy(alpha = 0.6f)
+                    tint = AppTokens.colors.textSecondary
                 )
             }
         }
@@ -475,7 +476,7 @@ private fun ModLoaderVersionItem(
                 Spacer(modifier = Modifier.size(16.dp))
             }
             Spacer(modifier = Modifier.width(8.dp))
-            Text(version.version, style = MaterialTheme.typography.bodyMedium, color = Color.White, modifier = Modifier.weight(1f))
+            Text(version.version, style = MaterialTheme.typography.bodyMedium, color = AppTokens.colors.textPrimary, modifier = Modifier.weight(1f))
             if (version.stable) {
                 Surface(shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.2f)) {
                     Text(stringResource(R.string.runtime_version_stable), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
@@ -513,7 +514,7 @@ private fun DownloadProgressContent(
             Text(
                 text = "${(status.progress * 100).toInt()}%",
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -526,8 +527,8 @@ private fun DownloadProgressContent(
             Text(
                 text = stringResource(R.string.gog_download_status_downloading),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                fontWeight = FontWeight.SemiBold,
+                color = AppTokens.colors.textPrimary
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -535,7 +536,7 @@ private fun DownloadProgressContent(
             Text(
                 text = status.fileName,
                 style = MaterialTheme.typography.bodyLarge,
-                color = Color.White.copy(alpha = 0.8f),
+                color = AppTokens.colors.textSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
@@ -561,7 +562,7 @@ private fun DownloadProgressContent(
                 Text(
                     text = "${GogDownloader.formatSize(status.downloaded)} / ${GogDownloader.formatSize(status.total)}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.6f)
+                    color = AppTokens.colors.textSecondary
                 )
                 if (status.speed > 0) {
                     Text(
@@ -608,8 +609,8 @@ private fun DownloadCompletedContent(
             Text(
                 text = stringResource(R.string.gog_download_complete),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                fontWeight = FontWeight.SemiBold,
+                color = AppTokens.colors.textPrimary
             )
 
             Spacer(modifier = Modifier.height(12.dp))
@@ -618,7 +619,7 @@ private fun DownloadCompletedContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.gog_game_downloaded), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
+                    Text(stringResource(R.string.gog_game_downloaded), style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
                 }
             }
             if (modLoaderPath != null) {
@@ -626,7 +627,7 @@ private fun DownloadCompletedContent(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.gog_modloader_downloaded), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.8f))
+                    Text(stringResource(R.string.gog_modloader_downloaded), style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
                 }
             }
 
@@ -648,7 +649,7 @@ private fun DownloadCompletedContent(
                     onClick = onClose,
                     modifier = Modifier.height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White.copy(alpha = 0.7f))
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppTokens.colors.textSecondary)
                 ) {
                     Text(stringResource(R.string.gog_install_later))
                 }
@@ -676,9 +677,9 @@ private fun DownloadFailedContent(
         }
 
         Column(modifier = Modifier.weight(0.6f), verticalArrangement = Arrangement.Center) {
-            Text(stringResource(R.string.gog_download_failed_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+            Text(stringResource(R.string.gog_download_failed_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = AppTokens.colors.textPrimary)
             Spacer(modifier = Modifier.height(8.dp))
-            Text(error, style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.7f))
+            Text(error, style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
             Spacer(modifier = Modifier.height(24.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
@@ -695,7 +696,7 @@ private fun DownloadFailedContent(
                     onClick = onClose,
                     modifier = Modifier.height(48.dp),
                     shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White.copy(alpha = 0.7f))
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppTokens.colors.textSecondary)
                 ) {
                     Text(stringResource(R.string.close))
                 }

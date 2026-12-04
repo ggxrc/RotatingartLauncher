@@ -1,6 +1,7 @@
 package com.app.ralaunch.core.theme
 
 import com.app.ralaunch.core.model.BackgroundType
+import com.app.ralaunch.core.model.DarkThemeStyle
 import com.app.ralaunch.core.model.ThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,9 +21,15 @@ object AppThemeState {
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
     
     /**
+     * Dark style (standard graphite or AMOLED black); also the night style when following system.
+     */
+    private val _darkThemeStyle = MutableStateFlow(DarkThemeStyle.STANDARD)
+    val darkThemeStyle: StateFlow<DarkThemeStyle> = _darkThemeStyle.asStateFlow()
+
+    /**
      * 主题颜色 (ARGB 整数)
      */
-    private val _themeColor = MutableStateFlow(0xFF6750A4.toInt())
+    private val _themeColor = MutableStateFlow(DesignTokens.DEFAULT_ACCENT_SEED)
     val themeColor: StateFlow<Int> = _themeColor.asStateFlow()
     
     /**
@@ -61,6 +68,10 @@ object AppThemeState {
         _themeMode.value = mode
     }
     
+    fun updateDarkThemeStyle(style: DarkThemeStyle) {
+        _darkThemeStyle.value = style
+    }
+
     fun updateThemeColor(color: Int) {
         _themeColor.value = color
     }
@@ -101,7 +112,8 @@ object AppThemeState {
      */
     fun initializeState(
         themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
-        themeColor: Int = 0xFF6750A4.toInt(),
+        darkThemeStyle: DarkThemeStyle = DarkThemeStyle.STANDARD,
+        themeColor: Int = DesignTokens.DEFAULT_ACCENT_SEED,
         backgroundType: BackgroundType = BackgroundType.DEFAULT,
         backgroundImagePath: String = "",
         backgroundVideoPath: String = "",
@@ -109,6 +121,7 @@ object AppThemeState {
         videoPlaybackSpeed: Float = 1.0f
     ) {
         _themeMode.value = themeMode
+        _darkThemeStyle.value = darkThemeStyle
         _themeColor.value = themeColor
         _backgroundType.value = backgroundType
         _backgroundImagePath.value = backgroundImagePath

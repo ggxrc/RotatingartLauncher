@@ -1,5 +1,12 @@
 package com.app.ralaunch.core.ui.dialog
 
+import com.app.ralaunch.core.theme.AppTokens
+import com.app.ralaunch.core.theme.AppRadius
+import androidx.compose.ui.platform.LocalConfiguration
+import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
+import com.app.ralaunch.core.ui.component.DialogThemeScrim
+import com.app.ralaunch.core.theme.OverlayColors
+import com.app.ralaunch.core.theme.DesignTokens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,35 +61,40 @@ fun ColorPickerDialog(
     // 提取当前颜色的 alpha 值
     var alpha by remember { mutableFloatStateOf(((currentColor shr 24) and 0xFF) / 255f) }
 
-    val presetColors = listOf(
-        0xFF000000.toInt(), 0xFFFFFFFF.toInt(), 0xFF393E46.toInt(), 0xFF00ADB5.toInt(),
-        0xFF355C7D.toInt(), 0xFF8C82FC.toInt(), 0xFF00B8A9.toInt(), 0xFF71C9CE.toInt(),
-        0xFFFF2E63.toInt(), 0xFFF6416C.toInt(), 0xFFFC5185.toInt(), 0xFFF38181.toInt(),
-        0xFFFF9A00.toInt(), 0xFFFFD460.toInt(), 0xFFAA96DA.toInt(), 0xFFB83B5E.toInt()
-    )
+    val presetColors = DesignTokens.PickerSwatches.map { it.toInt() }
 
+    val tokens = AppTokens.colors
+    // Landscape phones are short: size the picker from the screen height so the dialog keeps a
+    // margin above and below (design.md §5 safe areas).
+    val maxPickerRow = (LocalConfiguration.current.screenHeightDp.dp - 236.dp).coerceAtLeast(150.dp)
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier
-            .widthIn(min = 560.dp, max = 640.dp),
+            .widthIn(min = 560.dp, max = 640.dp)
+            .padding(vertical = 16.dp)
+            .then(
+                if (tokens.usesHairlineElevation) Modifier.border(1.dp, tokens.borderSubtle, AppRadius.xl) else Modifier
+            ),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        containerColor = Color(0xFF1A1A2E),
+        shape = AppRadius.xl,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
+            DialogThemeScrim()
             Text(
                 titleText,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
             BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                val leftColumnWidth = 90.dp
-                val rightColumnWidth = 72.dp
+                val leftColumnWidth = 112.dp
+                val rightColumnWidth = 130.dp
                 val horizontalGap = 12.dp
                 val middleWidth =
                     (maxWidth - leftColumnWidth - rightColumnWidth - horizontalGap * 2).coerceAtLeast(220.dp)
                 val squareSize = middleWidth.coerceIn(220.dp, 320.dp)
-                val pickerRowHeight = squareSize + 52.dp
+                val pickerRowHeight = minOf(squareSize + 52.dp, maxPickerRow)
 
                 // 三栏横向布局
                 Row(
@@ -110,7 +122,7 @@ fun ColorPickerDialog(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(Color(hsvColor.toArgb()).copy(alpha = alpha))
-                                    .border(1.dp, Color.White.copy(alpha = 0.2f), RoundedCornerShape(12.dp))
+                                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
                             )
                         }
 
@@ -121,7 +133,7 @@ fun ColorPickerDialog(
                             text = "#$alphaHex$colorHex",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
 
                         // RGBA 值
@@ -133,7 +145,7 @@ fun ColorPickerDialog(
                         Text(
                             text = "RGBA($r,$g,$b,$a)",
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.5f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
 
@@ -192,7 +204,7 @@ fun ColorPickerDialog(
                             Text(
                                 text = alphaLabelText,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.7f)
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Box(
                                 modifier = Modifier
@@ -211,7 +223,7 @@ fun ColorPickerDialog(
                             Text(
                                 text = "${(alpha * 100).roundToInt()}%",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.7f),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.width(32.dp)
                             )
                         }
@@ -227,25 +239,23 @@ fun ColorPickerDialog(
                         Text(
                             text = presetsLabelText,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.5f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        // 4 × 4 swatches fit without scrolling, so none is cut off.
                         LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Fixed(4),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
+                            userScrollEnabled = false,
                             modifier = Modifier.weight(1f)
                         ) {
                             items(presetColors) { presetColor ->
                                 Box(
                                     modifier = Modifier
-                                        .size(30.dp)
+                                        .size(28.dp)
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(Color(presetColor))
-                                        .then(
-                                            if (presetColor == 0xFFFFFFFF.toInt()) {
-                                                Modifier.border(1.dp, Color(0xFF505050), RoundedCornerShape(6.dp))
-                                            } else Modifier
-                                        )
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(6.dp))
                                         .clickable {
                                             hsvColor = HsvColor.fromArgb(presetColor)
                                         }
@@ -265,14 +275,15 @@ fun ColorPickerDialog(
                     onSelect(colorWithAlpha)
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7B4BB9))
+                colors = appPrimaryButtonColors(),
+                modifier = Modifier.heightIn(min = com.app.ralaunch.core.ui.component.AppButtonHeight)
             ) {
-                Text(confirmText, color = Color.White)
+                Text(confirmText)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(cancelText, color = Color.White.copy(alpha = 0.7f))
+                Text(cancelText)
             }
         }
     )
@@ -320,7 +331,7 @@ private fun SaturationValueSelector(
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(Color.White, Color.Transparent)
+                        colors = listOf(OverlayColors.onMedia, Color.Transparent)
                     )
                 )
         )
@@ -330,7 +341,7 @@ private fun SaturationValueSelector(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color.Transparent, Color.Black)
+                        colors = listOf(Color.Transparent, OverlayColors.mediaScrim)
                     )
                 )
         )
@@ -341,12 +352,14 @@ private fun SaturationValueSelector(
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            x = (saturation * size.width - selectorSizePx / 2f).roundToInt(),
-                            y = ((1f - value) * size.height - selectorSizePx / 2f).roundToInt()
+                            x = (saturation * size.width - selectorSizePx / 2f)
+                                .coerceIn(0f, (size.width - selectorSizePx).toFloat()).roundToInt(),
+                            y = ((1f - value) * size.height - selectorSizePx / 2f)
+                                .coerceIn(0f, (size.height - selectorSizePx).toFloat()).roundToInt()
                         )
                     }
                     .size(20.dp)
-                    .border(2.dp, Color.White, CircleShape)
+                    .border(2.dp, OverlayColors.onMedia, CircleShape)
                     .padding(2.dp)
                     .background(Color.hsv(hue, saturation, value), CircleShape)
             )
@@ -356,8 +369,8 @@ private fun SaturationValueSelector(
 
 private fun Modifier.checkerboardBackground(
     cellSize: Dp = 8.dp,
-    lightColor: Color = Color(0xFF666666),
-    darkColor: Color = Color(0xFF4A4A4A)
+    lightColor: Color = OverlayColors.checkerLight,
+    darkColor: Color = OverlayColors.checkerDark
 ): Modifier = drawBehind {
     val cellPx = cellSize.toPx().coerceAtLeast(1f)
     var y = 0f
@@ -427,8 +440,8 @@ private fun HueSelector(
                     }
                     .fillMaxHeight()
                     .width(6.dp)
-                    .background(Color.White, RoundedCornerShape(3.dp))
-                    .border(1.dp, Color.Gray, RoundedCornerShape(3.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp))
             )
         }
     }
@@ -473,7 +486,7 @@ private fun AlphaSelector(
                 .fillMaxSize()
                 .background(
                     Brush.horizontalGradient(
-                        colors = listOf(Color(0xFF404040), Color(0xFF606060))
+                        colors = listOf(OverlayColors.checkerDark, OverlayColors.checkerLight)
                     )
                 )
         )
@@ -496,8 +509,8 @@ private fun AlphaSelector(
                     }
                     .fillMaxHeight()
                     .width(6.dp)
-                    .background(Color.White, RoundedCornerShape(3.dp))
-                    .border(1.dp, Color.Gray, RoundedCornerShape(3.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(3.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp))
             )
         }
     }
