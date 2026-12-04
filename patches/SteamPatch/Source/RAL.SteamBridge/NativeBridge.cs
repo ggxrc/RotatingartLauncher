@@ -8,6 +8,49 @@ public static class NativeBridge
 {
 	public const uint TML_APPID = 1281930u;
 
+	public const uint TERRARIA_APPID = 105600u;
+
+	public const uint CELESTE_APPID = 504230u;
+
+	/// <summary>
+	/// AppID do jogo em execução: tModLoader quando o tModLoader.dll está na pasta do processo,
+	/// Celeste/Everest quando há Celeste.dll, senão Terraria (build Steam vanilla, que exige
+	/// SteamAPI.Init para abrir).
+	/// </summary>
+	public static uint AppId => ResolveAppId();
+
+	private static uint ResolveAppId()
+	{
+		string baseDir = AppContext.BaseDirectory;
+		if (System.IO.File.Exists(System.IO.Path.Combine(baseDir, "tModLoader.dll")))
+		{
+			return TML_APPID;
+		}
+		if (System.IO.File.Exists(System.IO.Path.Combine(baseDir, "Celeste.dll")))
+		{
+			return CELESTE_APPID;
+		}
+		return TERRARIA_APPID;
+	}
+
+	/// <summary>
+	/// Ponteiro nativo (ANSI) para "english", devolvido por ISteamApps_GetCurrentGameLanguage.
+	/// Celeste grava esse valor em Settings.Language na primeira execução; null quebraria o carregamento de textos.
+	/// </summary>
+	private static nint _englishPtr;
+
+	private static nint EnglishPtr
+	{
+		get
+		{
+			if (_englishPtr == 0)
+			{
+				_englishPtr = System.Runtime.InteropServices.Marshal.StringToHGlobalAnsi("english");
+			}
+			return _englishPtr;
+		}
+	}
+
 	public const ulong FAKE_STEAMID = 76561198000000000uL;
 
 	private static readonly nint FAKE_INTERFACE = 1587544064;
@@ -73,6 +116,14 @@ public static class NativeBridge
 		case "SteamInternal_GameServer_Init_V2":
 			Console.WriteLine("[bridge] SteamInternal_GameServer_Init_V2 -> OK");
 			return new object[1] { 0 };
+		case "SteamAPI_Init":
+		case "SteamAPI_InitSafe":
+		case "SteamGameServer_Init":
+			// Steamworks.NET antigo (Terraria vanilla) inicializa por estas entradas e espera bool
+			Console.WriteLine("[bridge] " + name + " -> true");
+			return new object[1] { true };
+		case "SteamAPI_RestartAppIfNecessary":
+			return new object[1] { false };
 		case "SteamAPI_Shutdown":
 			Console.WriteLine("[bridge] SteamAPI_Shutdown");
 			return null;
@@ -89,7 +140,7 @@ public static class NativeBridge
 		case "SteamGameServer_GetHSteamUser":
 			return new object[1] { 2 };
 		case "ISteamUtils_GetAppID":
-			return new object[1] { 1281930u };
+			return new object[1] { AppId };
 		case "ISteamUtils_IsSteamRunningOnSteamDeck":
 			return new object[1] { false };
 		case "ISteamUser_GetSteamID":
@@ -100,6 +151,9 @@ public static class NativeBridge
 			return new object[1] { true };
 		case "ISteamApps_GetAppBuildId":
 			return new object[1] { 0 };
+		case "ISteamApps_GetCurrentGameLanguage":
+		case "ISteamApps_GetAvailableGameLanguages":
+			return new object[1] { EnglishPtr };
 		case "ISteamRemoteStorage_IsCloudEnabledForAccount":
 		case "ISteamRemoteStorage_IsCloudEnabledForApp":
 			return new object[1] { false };
@@ -114,39 +168,12 @@ public static class NativeBridge
 		case "ISteamGameServer_SetGameDescription":
 			return null;
 		default:
-			if (name.Contains("GetISteam") || name.Contains("CreateInterface") || name.StartsWith("SteamAPI_Steam"))
+			// Acessores antigos sem prefixo (SteamClient(), SteamUser()...) também precisam de ponteiro não nulo
+			bool legacyAccessor = retType == "System.IntPtr" && name.StartsWith("Steam") && !name.Contains('_');
+			if (legacyAccessor || name.Contains("GetISteam") || name.Contains("CreateInterface") || name.StartsWith("SteamAPI_Steam"))
 			{
 				return new object[1] { FAKE_INTERFACE };
 			}
-			return null;
-		}
-	}
-
-	private static object[] Ugc(string name, string retType, object[] args)
-	{
-		switch (name)
-		{
-		case "ISteamUGC_CreateQueryAllUGCRequestPage":
-		case "ISteamUGC_CreateQueryAllUGCRequestCursor":
-			Console.WriteLine("[bridge] " + name + " -> handle");
-			return new object[1] { 4097uL };
-		case "ISteamUGC_SendQueryUGCRequest":
-			Console.WriteLine("[bridge] ISteamUGC_SendQueryUGCRequest -> SteamAPICall_t");
-			return new object[1] { 8194uL };
-		case "ISteamUGC_ReleaseQueryUGCRequest":
-			return new object[1] { true };
-		case "ISteamUGC_GetItemState":
-			return new object[1] { 0u };
-		case "ISteamUGC_DownloadItem":
-			Console.WriteLine("[bridge] ISteamUGC_DownloadItem -> 由 SteamKit2 接手（待接）");
-			return new object[1] { true };
-		case "ISteamUGC_GetItemInstallInfo":
-			return new object[1] { false };
-		case "ISteamUGC_GetQueryUGCResult":
-			return new object[1] { true };
-		case "ISteamUGC_GetWorkshopEULAStatus":
-			return new object[1] { 12291uL };
-		default:
 			return null;
 		}
 	}

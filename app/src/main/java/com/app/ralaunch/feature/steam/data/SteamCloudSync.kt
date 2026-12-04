@@ -3,6 +3,7 @@ package com.app.ralaunch.feature.steam.data
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
+import com.app.ralaunch.feature.steam.model.SteamGame
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud
 import kotlinx.coroutines.Dispatchers
@@ -21,24 +22,22 @@ import java.util.zip.ZipInputStream
 /**
  * Steam Cloud 存档同步（三方比较：本地 / 云端 / 上次同步快照）。
  *
- * 云端路径形如 `%GameInstall%Saves/0.celeste`：去掉 `%Root%` 前缀后，
- * 相对路径落在 [saveRoot] 下（Celeste 在 Linux/Android 为 `$XDG_DATA_HOME/Celeste`，
- * 即 `<saveRoot>` 下的 `Saves` 目录，文件扩展名为 `.celeste`）。
+ * Caminhos na nuvem: Celeste usa `%GameInstall%Saves/0.celeste`; Terraria usa
+ * `players/Nome.plr` e `worlds/Mundo.wld`, sem prefixo de raiz. O prefixo `%Root%` é removido e
+ * [SteamGame.cloudToLocal] leva o resto para [saveRoot] (`$XDG_DATA_HOME/<jogo>`).
  *
- * 只同步 [include] 命中的文件，且路径必须留在 [saveRoot] 内。
+ * Só sincroniza o que [SteamGame.isSave] aceita, e o caminho tem de ficar dentro de [saveRoot].
  * 覆盖本地文件前会先备份到 `<saveRoot>/SteamSyncBackup/<时间戳>/`。
  */
 class SteamCloudSync(
     private val cloud: SteamCloud,
-    private val appId: Int,
+    private val game: SteamGame,
     private val clientId: Long,
     private val machineName: String,
     private val saveRoot: File,
-    private val stateFile: File,
-    /** 云端新文件没有已知前缀时使用的前缀 */
-    private val defaultPrefix: String = "%GameInstall%",
-    private val include: (relativePath: String) -> Boolean = { it.endsWith(".celeste") }
+    private val stateFile: File
 ) {
+    private val appId = game.appId
     private data class Remote(val full: String, val rel: String, val sha: String, val timestamp: Date)
     private data class Local(val rel: String, val file: File, val sha: String)
 
@@ -57,10 +56,10 @@ class SteamCloudSync(
         val remote = change.files
             .filterNot { it.persistState.name.contains("Deleted", ignoreCase = true) }
             .map { info ->
-                val full = change.pathPrefixes.getOrElse(info.pathPrefixIndex) { defaultPrefix } + info.filename
-                Remote(full, stripRoot(full), info.shaFile.hex(), info.timestamp)
+                val full = change.pathPrefixes.getOrElse(info.pathPrefixIndex) { game.cloudPrefix } + info.filename
+                Remote(full, game.cloudToLocal(stripRoot(full)), info.shaFile.hex(), info.timestamp)
             }
-            .filter { include(it.rel) && resolveSafe(it.rel) != null }
+            .filter { game.isSave(it.rel) && resolveSafe(it.rel) != null }
             .associateBy { it.rel }
 
         val local = scanLocal().associateBy { it.rel }
@@ -158,7 +157,7 @@ class SteamCloudSync(
     private suspend fun upload(files: List<Local>, remote: Map<String, Remote>): Int {
         require(clientId != 0L) { "Missing Steam client id; log in with password again" }
 
-        fun fullName(f: Local) = remote[f.rel]?.full ?: (defaultPrefix + f.rel)
+        fun fullName(f: Local) = remote[f.rel]?.full ?: (game.cloudPrefix + game.localToCloud(f.rel))
 
         val batch = cloud.beginAppUploadBatch(
             appId, machineName, files.map(::fullName), emptyList(), clientId, 0L
@@ -230,13 +229,13 @@ class SteamCloudSync(
     // ------------------------------------------------------------------ helpers
 
     private fun scanLocal(): List<Local> {
-        val dir = File(saveRoot, "Saves")
-        if (!dir.isDirectory) return emptyList()
         val rootPath = saveRoot.canonicalFile.toPath()
-        return dir.walkTopDown().filter { it.isFile }.mapNotNull { f ->
-            val rel = rootPath.relativize(f.canonicalFile.toPath()).toString().replace(File.separatorChar, '/')
-            if (include(rel)) Local(rel, f, sha1(f)) else null
-        }.toList()
+        return game.localSaveDirs.map { File(saveRoot, it) }.filter { it.isDirectory }.flatMap { dir ->
+            dir.walkTopDown().filter { it.isFile }.mapNotNull { f ->
+                val rel = rootPath.relativize(f.canonicalFile.toPath()).toString().replace(File.separatorChar, '/')
+                if (game.isSave(rel)) Local(rel, f, sha1(f)) else null
+            }.toList()
+        }
     }
 
     /** 路径必须留在 [saveRoot] 内，防止云端文件名包含 `..`。 */

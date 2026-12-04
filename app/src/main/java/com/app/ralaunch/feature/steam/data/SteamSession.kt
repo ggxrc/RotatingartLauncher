@@ -8,6 +8,8 @@ import com.app.ralaunch.feature.steam.model.SteamGuardType
 import com.app.ralaunch.feature.steam.model.SteamLoginState
 import `in`.dragonbra.javasteam.enums.EOSType
 import `in`.dragonbra.javasteam.enums.EResult
+import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
+import `in`.dragonbra.javasteam.steam.discovery.FileServerListProvider
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
 import `in`.dragonbra.javasteam.steam.handlers.steamapps.License
@@ -18,14 +20,17 @@ import `in`.dragonbra.javasteam.steam.handlers.steamuser.SteamUser
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback
 import `in`.dragonbra.javasteam.steam.steamclient.SteamClient
 import `in`.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackManager
+import `in`.dragonbra.javasteam.steam.steamclient.configuration.SteamConfiguration
 import `in`.dragonbra.javasteam.steam.steamclient.callbacks.ConnectedCallback
 import `in`.dragonbra.javasteam.steam.steamclient.callbacks.DisconnectedCallback
 import `in`.dragonbra.javasteam.util.compat.Consumer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +39,10 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import java.io.File
+import java.security.Security
+import java.util.EnumSet
 import java.util.concurrent.CompletableFuture
 
 /**
@@ -50,6 +59,19 @@ class SteamSession(
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * Compartilhada entre clientes para que servidores que falharam continuem marcados.
+     * WebSocket (porta 443) passa onde o TCP 27017 é bloqueado; a lista de CMs fica em disco
+     * para não depender da Web API a cada login.
+     */
+    private val configuration: SteamConfiguration by lazy {
+        SteamConfiguration.create(Consumer { b ->
+            b.withProtocolTypes(EnumSet.of(ProtocolTypes.TCP, ProtocolTypes.WEB_SOCKET))
+                .withServerListProvider(FileServerListProvider(File(appContext.filesDir, "steam_servers.bin")))
+                .withConnectionTimeout(CONNECT_TIMEOUT_MS)
+        })
+    }
+
     private val _state = MutableStateFlow<SteamLoginState>(SteamLoginState.LoggedOut)
     val state: StateFlow<SteamLoginState> = _state.asStateFlow()
 
@@ -64,6 +86,7 @@ class SteamSession(
 
     private var steamUser: SteamUser? = null
     private var pumpJob: Job? = null
+    private var authJob: Job? = null
     private var guardAnswer: CompletableDeferred<String>? = null
     private var loggedOn = CompletableDeferred<Unit>()
     private var pendingPassword: Pair<String, String>? = null
@@ -103,31 +126,66 @@ class SteamSession(
     private suspend fun connectAndWait(onConnected: () -> Unit) {
         shutdown()
         _state.value = SteamLoginState.Connecting
-        loggedOn = CompletableDeferred()
+        val deferred = CompletableDeferred<Unit>()
+        loggedOn = deferred
 
-        val steam = SteamClient()
-        val manager = CallbackManager(steam)
-        client = steam
-        steamUser = steam.getHandler(SteamUser::class.java)
-        steamCloud = steam.getHandler(SteamCloud::class.java)
+        var reconnects = 0
 
-        manager.subscribe(ConnectedCallback::class.java, Consumer { onConnected() })
-        manager.subscribe(DisconnectedCallback::class.java, Consumer { cb ->
-            if (!loggedOn.isCompleted) {
-                fail("Disconnected from Steam")
-            } else if (!cb.isUserInitiated) {
-                _state.value = SteamLoginState.Failed("Disconnected from Steam")
+        // Cada tentativa usa um SteamClient novo. Reutilizar o mesmo após uma queda deixa o
+        // CMClient com `connection` != null (ex.: connect() falhou antes de abrir o socket) e o
+        // próximo connect() estoura AssertionError, que é um Error e derrubava o app inteiro.
+        fun startAttempt() {
+            shutdown()
+            val steam = SteamClient(configuration)
+            val manager = CallbackManager(steam)
+            client = steam
+            steamUser = steam.getHandler(SteamUser::class.java)
+            steamCloud = steam.getHandler(SteamCloud::class.java)
+
+            // Callbacks de um cliente já descartado (ex.: o resume ao abrir a tela) não podem
+            // derrubar a tentativa atual.
+            fun current() = client === steam && loggedOn === deferred
+
+            manager.subscribe(ConnectedCallback::class.java, Consumer {
+                if (!current()) return@Consumer
+                AppLog.i(TAG, "已连接 Steam CM / Connected to Steam CM")
+                onConnected()
+            })
+            manager.subscribe(DisconnectedCallback::class.java, Consumer { cb ->
+                if (!current()) return@Consumer
+                AppLog.w(TAG, "Steam 连接断开 / Disconnected (userInitiated=${cb.isUserInitiated}, loggedOn=${deferred.isCompleted}, retry=$reconnects)")
+                when {
+                    cb.isUserInitiated -> Unit
+                    // A queda antes do logon costuma ser um CM ruim ou porta bloqueada: tenta outro servidor
+                    !deferred.isCompleted && reconnects < MAX_RECONNECTS -> {
+                        reconnects++
+                        scope.launch {
+                            delay(RECONNECT_DELAY_MS * reconnects)
+                            if (current() && !deferred.isCompleted) startAttempt()
+                        }
+                    }
+                    !deferred.isCompleted -> fail("Disconnected from Steam (tried ${reconnects + 1} servers; check your connection)")
+                    else -> _state.value = SteamLoginState.Failed("Disconnected from Steam")
+                }
+            })
+            manager.subscribe(LoggedOnCallback::class.java, Consumer { if (current()) onLoggedOn(it) })
+            manager.subscribe(LicenseListCallback::class.java, Consumer { cb ->
+                if (current() && cb.result == EResult.OK) licenses = cb.licenseList
+            })
+
+            pumpJob = scope.launch {
+                while (isActive) manager.runWaitCallbacks(500L)
             }
-        })
-        manager.subscribe(LoggedOnCallback::class.java, Consumer { onLoggedOn(it) })
-        manager.subscribe(LicenseListCallback::class.java, Consumer { cb ->
-            if (cb.result == EResult.OK) licenses = cb.licenseList
-        })
-
-        pumpJob = scope.launch {
-            while (isActive) manager.runWaitCallbacks(500L)
+            try {
+                steam.connect()
+            } catch (t: Throwable) {
+                // AssertionError & cia. não são Exception: sem isso o handler global mata o processo
+                AppLog.e(TAG, "Steam connect falhou / connect failed", t)
+                if (current()) fail(t.message ?: t.javaClass.simpleName)
+            }
         }
-        steam.connect()
+
+        startAttempt()
 
         try {
             withTimeout(LOGIN_TIMEOUT_MS) { loggedOn.await() }
@@ -135,13 +193,15 @@ class SteamSession(
             if (_state.value !is SteamLoginState.Failed) {
                 _state.value = SteamLoginState.Failed(e.message ?: "Login failed")
             }
-            shutdown()
         }
+        // Falha (senha inválida, timeout...): não deixa um cliente conectado e sem uso para trás
+        if (_state.value is SteamLoginState.Failed) shutdown()
     }
 
     private fun beginCredentialAuth() {
         val (user, pass) = pendingPassword ?: return fail("No credentials")
-        scope.launch {
+        authJob?.cancel()
+        authJob = scope.launch {
             try {
                 val details = AuthSessionDetails().apply {
                     username = user
@@ -160,8 +220,13 @@ class SteamSession(
                     )
                 )
                 logOnWithToken(result.accountName, result.refreshToken)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 AppLog.e(TAG, "Steam 认证失败 / Auth failed", e)
+                // Conexão caiu no meio da autenticação: quem decide é o DisconnectedCallback
+                // (reconecta e reinicia a autenticação, ou falha depois das tentativas)
+                if (client?.isConnected == false) return@launch
                 fail(e.message ?: e.javaClass.simpleName)
             }
         }
@@ -200,6 +265,8 @@ class SteamSession(
     private fun shutdown() {
         guardAnswer?.cancel()
         guardAnswer = null
+        authJob?.cancel()
+        authJob = null
         pumpJob?.cancel()
         pumpJob = null
         runCatching { client?.disconnect() }
@@ -229,8 +296,22 @@ class SteamSession(
     }
 
     private companion object {
+        /**
+         * O Android traz um provider "BC" reduzido (sem SHA-1 etc.). O JavaSteam tenta registrar o
+         * BouncyCastle completo com insertProviderAt, que é ignorado por já existir um "BC", e o
+         * download falha com "no such algorithm: SHA-1 for provider BC". Troca pelo completo
+         * antes de qualquer classe do JavaSteam (CryptoHelper) ser carregada.
+         */
+        init {
+            Security.removeProvider("BC")
+            Security.insertProviderAt(BouncyCastleProvider(), 1)
+        }
+
         const val TAG = "SteamSession"
         const val LOGIN_TIMEOUT_MS = 180_000L
+        const val MAX_RECONNECTS = 4
+        const val RECONNECT_DELAY_MS = 1_500L
+        const val CONNECT_TIMEOUT_MS = 15_000L
         /** 区分本客户端与官方客户端的 login id，避免互相踢下线 */
         const val LOGIN_ID = 0x52414C
     }

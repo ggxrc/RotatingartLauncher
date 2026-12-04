@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.steam.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.app.ralaunch.R
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
+import com.app.ralaunch.feature.steam.model.SteamGame
 import com.app.ralaunch.feature.steam.model.SteamGuardType
 import com.app.ralaunch.feature.steam.model.SteamLoginState
 import com.app.ralaunch.feature.steam.vm.SteamUiState
@@ -42,8 +44,9 @@ fun SteamScreen(
     onLogout: () -> Unit,
     onGuardCode: (String) -> Unit,
     onGuardCancel: () -> Unit,
-    onDownload: () -> Unit,
-    onSync: (SteamCloudDirection) -> Unit,
+    onDownload: (SteamGame) -> Unit,
+    onSync: (SteamGame) -> Unit,
+    onResolveConflict: (SteamCloudDirection) -> Unit,
     onDismissConflict: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -84,12 +87,12 @@ fun SteamScreen(
                 Text(stringResource(R.string.steam_cloud_conflict_body, newer))
             },
             confirmButton = {
-                TextButton(onClick = { onSync(SteamCloudDirection.PREFER_LOCAL) }) {
+                TextButton(onClick = { onResolveConflict(SteamCloudDirection.PREFER_LOCAL) }) {
                     Text(stringResource(R.string.steam_cloud_use_local))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { onSync(SteamCloudDirection.PREFER_REMOTE) }) {
+                TextButton(onClick = { onResolveConflict(SteamCloudDirection.PREFER_REMOTE) }) {
                     Text(stringResource(R.string.steam_cloud_use_remote))
                 }
             }
@@ -124,18 +127,19 @@ private fun LoggedInContent(
     login: SteamLoginState.LoggedIn,
     state: SteamUiState,
     onLogout: () -> Unit,
-    onDownload: () -> Unit,
-    onSync: (SteamCloudDirection) -> Unit
+    onDownload: (SteamGame) -> Unit,
+    onSync: (SteamGame) -> Unit
 ) {
     Text(stringResource(R.string.steam_signed_in_as, login.accountName))
 
     val dl = state.download
-    Button(
-        onClick = onDownload,
-        enabled = dl !is SteamDownloadState.Running,
-        modifier = Modifier.fillMaxWidth()
-    ) { Text(stringResource(R.string.steam_download_celeste)) }
-    Text(stringResource(R.string.steam_download_hint), style = MaterialTheme.typography.bodySmall)
+    val downloading = dl is SteamDownloadState.Running
+    GameDownloadButton(R.string.steam_download_celeste, R.string.steam_download_hint, !downloading) {
+        onDownload(SteamGame.CELESTE)
+    }
+    GameDownloadButton(R.string.steam_download_terraria, R.string.steam_download_terraria_hint, !downloading) {
+        onDownload(SteamGame.TERRARIA)
+    }
     when (dl) {
         is SteamDownloadState.Running -> {
             LinearProgressIndicator(progress = { dl.percent }, modifier = Modifier.fillMaxWidth())
@@ -147,16 +151,36 @@ private fun LoggedInContent(
     }
 
     Text(stringResource(R.string.steam_cloud_title), style = MaterialTheme.typography.titleMedium)
-    OutlinedButton(
-        onClick = { onSync(SteamCloudDirection.AUTO) },
-        enabled = !state.cloudBusy,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(stringResource(if (state.cloudBusy) R.string.steam_cloud_syncing else R.string.steam_cloud_sync))
+    SteamGame.entries.forEach { game ->
+        val busy = state.cloudBusy && state.cloudGame == game
+        OutlinedButton(
+            onClick = { onSync(game) },
+            enabled = !state.cloudBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                if (busy) stringResource(R.string.steam_cloud_syncing)
+                else stringResource(R.string.steam_cloud_sync_game, game.displayName)
+            )
+        }
     }
 
     TextButton(onClick = onLogout) { Text(stringResource(R.string.steam_logout)) }
 }
+
+@Composable
+private fun GameDownloadButton(
+    @StringRes label: Int,
+    @StringRes hint: Int,
+    enabled: Boolean,
+    onClick: () -> Unit
+) {
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(label))
+    }
+    Text(stringResource(hint), style = MaterialTheme.typography.bodySmall)
+}
+
 
 @Composable
 private fun GuardDialog(

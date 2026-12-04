@@ -25,6 +25,13 @@ class TerrariaInstallPlugin : BaseInstallPlugin() {
     override val supportedGames = listOf(GameDefinition.TERRARIA, GameDefinition.TMODLOADER)
     
     override fun detectGame(gameFile: File): GameDetectResult? {
+        // Download da Steam (DepotDownloader) chega como diretório com Terraria.exe
+        if (gameFile.isDirectory) {
+            return if (File(gameFile, GameDefinition.TERRARIA.launchTarget).isFile) {
+                GameDetectResult(GameDefinition.TERRARIA)
+            } else null
+        }
+
         val fileName = gameFile.name.lowercase()
         
         // 检测 Terraria GOG .sh 文件
@@ -222,8 +229,10 @@ class TerrariaInstallPlugin : BaseInstallPlugin() {
     }
     
     private suspend fun extractGameFile(gameFile: File, outputDir: File, callback: InstallCallback): File? {
+        if (gameFile.isDirectory) return copySteamDirectory(gameFile, outputDir)
+
         val fileName = gameFile.name.lowercase()
-        
+
         return if (fileName.endsWith(".sh")) {
             extractGogSh(gameFile, outputDir, callback)
         } else if (fileName.endsWith(".zip")) {
@@ -231,6 +240,19 @@ class TerrariaInstallPlugin : BaseInstallPlugin() {
         } else null
     }
     
+    /**
+     * Copia o depot Linux da Steam para `<outputDir>/Terraria`. Fica numa subpasta (como no
+     * layout GOG) para o tModLoader 1.4 poder ser instalado ao lado, em `<outputDir>/tModLoader`.
+     */
+    private fun copySteamDirectory(sourceDir: File, outputDir: File): File? = try {
+        val target = File(outputDir, "Terraria")
+        sourceDir.copyRecursively(target, overwrite = true)
+        target
+    } catch (e: Exception) {
+        AppLog.e(TAG, "复制 Steam 版 Terraria 失败 / Failed to copy Steam Terraria", e)
+        null
+    }
+
     private suspend fun extractGogSh(gameFile: File, outputDir: File, callback: InstallCallback): File? {
         val result = GameExtractorUtils.extractGogSh(gameFile, outputDir) { msg, progress ->
             if (!isCancelled) {

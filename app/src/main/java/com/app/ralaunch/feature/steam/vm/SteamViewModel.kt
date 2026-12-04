@@ -13,10 +13,10 @@ import com.app.ralaunch.feature.steam.data.SteamCloudSync
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
 import com.app.ralaunch.feature.steam.data.SteamSession
 import com.app.ralaunch.feature.steam.data.SteamTokenStore
-import com.app.ralaunch.feature.steam.model.SteamCeleste
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
+import com.app.ralaunch.feature.steam.model.SteamGame
 import com.app.ralaunch.feature.steam.model.SteamLoginState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -39,7 +39,9 @@ data class SteamUiState(
     val login: SteamLoginState = SteamLoginState.LoggedOut,
     val download: SteamDownloadState = SteamDownloadState.Idle,
     val cloudBusy: Boolean = false,
-    val cloudConflictLocalNewer: Boolean? = null
+    val cloudConflictLocalNewer: Boolean? = null,
+    /** Jogo da sincronização em andamento ou do conflito pendente */
+    val cloudGame: SteamGame? = null
 )
 
 sealed class SteamUiEffect {
@@ -85,63 +87,79 @@ class SteamViewModel(
         session.logout()
     }
 
-    /** 下载 Celeste，再下载最新稳定版 Everest，然后交给导入流程安装。 */
-    fun downloadCelesteWithEverest() {
+    /**
+     * Baixa [game] pela Steam e abre a importação. Para o Celeste baixa também o Everest
+     * estável mais recente; o Terraria é instalado como vem do depot Linux.
+     */
+    fun download(game: SteamGame) {
         viewModelScope.launch(Dispatchers.IO) {
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "Steam/Celeste"
+                "Steam/${game.displayName}"
             )
-            downloader.downloadCeleste(dir)
+            downloader.download(game, dir)
             val done = downloader.state.value as? SteamDownloadState.Done ?: return@launch
 
-            val everestPath = try {
-                downloadLatestEverest(dir.parentFile!!)
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Everest 下载失败，仅安装原版 / Everest download failed: ${e.message}")
-                null
-            }
-            _effect.emit(SteamUiEffect.NavigateToImport(done.directory, everestPath, "Celeste"))
+            val modLoaderPath = if (game == SteamGame.CELESTE) {
+                try {
+                    downloadLatestEverest(dir.parentFile!!)
+                } catch (e: Exception) {
+                    AppLog.w(TAG, "Everest 下载失败，仅安装原版 / Everest download failed: ${e.message}")
+                    null
+                }
+            } else null
+            _effect.emit(SteamUiEffect.NavigateToImport(done.directory, modLoaderPath, game.displayName))
         }
     }
 
-    fun syncCloud(direction: SteamCloudDirection = SteamCloudDirection.AUTO) {
+    fun syncCloud(game: SteamGame, direction: SteamCloudDirection = SteamCloudDirection.AUTO) {
         val cloud = session.steamCloud
         if (cloud == null || !session.isLoggedIn) return
-        extra.update { it.copy(cloudBusy = true, cloudConflictLocalNewer = null) }
+        extra.update { it.copy(cloudBusy = true, cloudConflictLocalNewer = null, cloudGame = game) }
         viewModelScope.launch {
             val sync = SteamCloudSync(
                 cloud = cloud,
-                appId = SteamCeleste.APP_ID,
+                game = game,
                 clientId = tokenStore.load()?.clientId ?: 0L,
                 machineName = Build.MODEL ?: "Android",
-                saveRoot = celesteSaveRoot(),
-                stateFile = File(appContext.filesDir, "steam_cloud_state.json")
+                saveRoot = saveRoot(game),
+                stateFile = File(appContext.filesDir, cloudStateFileName(game))
             )
             when (val result = sync.sync(direction)) {
                 is SteamCloudResult.Success -> {
                     toast(appContext.getString(R.string.steam_cloud_done, result.downloaded, result.uploaded))
-                    extra.update { it.copy(cloudBusy = false) }
+                    extra.update { it.copy(cloudBusy = false, cloudGame = null) }
                 }
                 is SteamCloudResult.Conflict ->
                     extra.update { it.copy(cloudBusy = false, cloudConflictLocalNewer = result.localNewer) }
                 is SteamCloudResult.Failed -> {
                     toast(appContext.getString(R.string.steam_cloud_failed, result.message))
-                    extra.update { it.copy(cloudBusy = false) }
+                    extra.update { it.copy(cloudBusy = false, cloudGame = null) }
                 }
             }
         }
     }
 
-    fun dismissConflict() = extra.update { it.copy(cloudConflictLocalNewer = null) }
+    /** Resolve o conflito pendente na direção escolhida. */
+    fun resolveConflict(direction: SteamCloudDirection) {
+        val game = uiState.value.cloudGame ?: return
+        syncCloud(game, direction)
+    }
+
+    fun dismissConflict() = extra.update { it.copy(cloudConflictLocalNewer = null, cloudGame = null) }
 
     private suspend fun toast(message: String) = _effect.emit(SteamUiEffect.ShowToast(message))
 
-    /** 与 GameLauncher 使用同一个数据目录：$XDG_DATA_HOME/Celeste。 */
-    private fun celesteSaveRoot() = File(
+    /** Mesmo diretório de dados do GameLauncher: $XDG_DATA_HOME/<jogo>. */
+    private fun saveRoot(game: SteamGame) = File(
         Environment.getExternalStorageDirectory(),
-        "${GameLauncher.DEFAULT_DATA_DIR_NAME}/Celeste"
+        "${GameLauncher.DEFAULT_DATA_DIR_NAME}/${game.saveDirName}"
     )
+
+    /** Celeste mantém o nome antigo para não perder o snapshot da última sincronização. */
+    private fun cloudStateFileName(game: SteamGame) =
+        if (game == SteamGame.CELESTE) "steam_cloud_state.json"
+        else "steam_cloud_state_${game.name.lowercase()}.json"
 
     private suspend fun downloadLatestEverest(dir: File): String? = withContext(Dispatchers.IO) {
         val version = ModLoaderVersionFetcher.fetchVersions("Everest", 1).firstOrNull() ?: return@withContext null

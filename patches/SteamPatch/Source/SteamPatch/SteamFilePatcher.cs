@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using Mono.Cecil;
 
@@ -51,7 +52,7 @@ public static class SteamFilePatcher
 
 	private static string FindTmlRoot(string baseDir)
 	{
-		if (File.Exists(Path.Combine(baseDir, "tModLoader.dll")))
+		if (File.Exists(Path.Combine(baseDir, "tModLoader.dll")) || File.Exists(Path.Combine(baseDir, "Celeste.dll")))
 		{
 			return baseDir;
 		}
@@ -86,10 +87,26 @@ public static class SteamFilePatcher
 		using MemoryStream stream = new MemoryStream(array);
 		AssemblyDefinition assemblyDefinition = AssemblyDefinition.ReadAssembly(stream);
 		int value = Redirector.PatchAll(assemblyDefinition.MainModule);
+		KeepLoadableOnThisArchitecture(assemblyDefinition.MainModule, path);
 		string text2 = path + ".ral-tmp";
 		assemblyDefinition.Write(text2);
 		File.Move(text2, path, overwrite: true);
 		Console.WriteLine($"[SteamPatch] ✅ 已改写 {Short(path)}：{value} 个原生调用 -> RAL.SteamBridge ({new FileInfo(path).Length} 字节)");
+	}
+
+	/// <summary>
+	/// O Cecil grava a arquitetura declarada no módulo. Steamworks.NET.dll do Everest/Celeste é uma
+	/// imagem IL-only marcada como x64 (AMD64), que o CoreCLR recusa em arm64 ("assembly architecture is
+	/// not compatible"). Depois de reescrever as chamadas nativas o assembly é IL puro, então basta
+	/// declará-lo com a arquitetura do processo para continuar carregável.
+	/// </summary>
+	private static void KeepLoadableOnThisArchitecture(ModuleDefinition module, string path)
+	{
+		if (RuntimeInformation.ProcessArchitecture == Architecture.Arm64 && module.Architecture == TargetArchitecture.AMD64 && (module.Attributes & ModuleAttributes.ILOnly) != 0)
+		{
+			module.Architecture = TargetArchitecture.ARM64;
+			Console.WriteLine("[SteamPatch] 已把 " + Short(path) + " 的架构从 x64 标为 ARM64（IL-only）");
+		}
 	}
 
 	private static string Short(string p)

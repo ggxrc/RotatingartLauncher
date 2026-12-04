@@ -53,4 +53,39 @@ Check(selected == "/workshop/2026.9/A.tmod", "restored tuple names preserve mod-
 var gates = patch.GetType("SteamPatch.TmlGates", true)!.GetMethod("Schedule", BindingFlags.Static | BindingFlags.Public)!;
 gates.Invoke(null, null);
 Check(true, "Harmony gate scheduling loads with original dependency versions");
+
+// Everest/Celeste layout: Steamworks.NET.dll sits next to Celeste.dll (no Libraries folder, no
+// tModLoader.dll). Celeste exits unless RestartAppIfNecessary is false and Init is true.
+string tmlBaseDirectory = AppContext.BaseDirectory;
+string everestRoot = Path.Combine(tmlBaseDirectory, "everest-game") + Path.DirectorySeparatorChar;
+Directory.CreateDirectory(everestRoot);
+File.WriteAllBytes(Path.Combine(everestRoot, "Celeste.dll"), []);
+string everestSteamworks = Path.Combine(everestRoot, "Steamworks.NET.dll");
+File.Copy(steamworksPath, everestSteamworks, true);
+AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", everestRoot);
+try
+{
+    patch.GetType("SteamPatch.SteamFilePatcher", true)!.GetMethod("Apply", BindingFlags.Static | BindingFlags.Public)!.Invoke(null, [everestRoot]);
+    Check(File.Exists(everestSteamworks + ".ral-orig"), "Everest layout: Steamworks assembly at the game root was backed up");
+    Check(!File.ReadAllBytes(everestSteamworks).SequenceEqual(File.ReadAllBytes(steamworksPath)), "Everest layout: Steamworks assembly at the game root was rewritten");
+
+    var everestContext = new AssemblyLoadContext("everest-steamworks");
+    var everestSw = everestContext.LoadFromAssemblyPath(everestSteamworks);
+    var everestNative = everestSw.GetType("Steamworks.NativeMethods", true)!;
+    var everestAppId = everestNative.GetMethod("ISteamUtils_GetAppID", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+    Check(Convert.ToUInt32(everestAppId.Invoke(null, [IntPtr.Zero])) == 504230, "Everest layout: bridge reports the Celeste AppID");
+
+    var steamApi = everestSw.GetType("Steamworks.SteamAPI", true)!;
+    var celesteId = Activator.CreateInstance(everestSw.GetType("Steamworks.AppId_t", true)!, 504230u)!;
+    Check((bool)steamApi.GetMethod("RestartAppIfNecessary")!.Invoke(null, [celesteId])! == false, "Everest layout: RestartAppIfNecessary does not ask Celeste to exit");
+    Check((bool)steamApi.GetMethod("Init", Type.EmptyTypes)!.Invoke(null, null)!, "Everest layout: SteamAPI.Init succeeds without steam_api64");
+    string? language = (string?)everestSw.GetType("Steamworks.SteamApps", true)!.GetMethod("GetCurrentGameLanguage")!.Invoke(null, null);
+    Check(language == "english", "Everest layout: SteamApps.GetCurrentGameLanguage returns a language");
+    steamApi.GetMethod("RunCallbacks")!.Invoke(null, null);
+    Check(true, "Everest layout: SteamAPI.RunCallbacks runs without native Steam");
+}
+finally
+{
+    AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", tmlBaseDirectory);
+}
 Console.WriteLine($"PASS {checks} checks; no Steam network requests or downloads were started");

@@ -1,7 +1,7 @@
 package com.app.ralaunch.feature.steam.data
 
 import com.app.ralaunch.core.logging.AppLog
-import com.app.ralaunch.feature.steam.model.SteamCeleste
+import com.app.ralaunch.feature.steam.model.SteamGame
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
 import `in`.dragonbra.javasteam.depotdownloader.DepotDownloader
 import `in`.dragonbra.javasteam.depotdownloader.IDownloadListener
@@ -15,8 +15,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * 通过 JavaSteam DepotDownloader 下载 Celeste（Windows 构建，公开分支）到 [targetDir]。
- * 下载结果是一个目录，由 CelesteInstallPlugin 直接安装（不再打包成 zip）。
+ * Baixa um [SteamGame] (depot da plataforma do jogo, branch público) para [targetDir] com o DepotDownloader do JavaSteam.
+ * O resultado é um diretório, instalado direto pelo plugin do jogo (CelesteInstallPlugin / TerrariaInstallPlugin).
  */
 class SteamGameDownloader(private val session: SteamSession) {
 
@@ -30,13 +30,13 @@ class SteamGameDownloader(private val session: SteamSession) {
         _state.value = SteamDownloadState.Idle
     }
 
-    suspend fun downloadCeleste(targetDir: File, branch: String = "public") = withContext(Dispatchers.IO) {
+    suspend fun download(game: SteamGame, targetDir: File, branch: String = "public") = withContext(Dispatchers.IO) {
         val client = session.client
         if (client == null || !session.isLoggedIn) {
             _state.value = SteamDownloadState.Failed("Not logged in to Steam")
             return@withContext
         }
-        // 账号必须拥有 Celeste，否则 DepotDownloader 会失败且报错不直观
+        // A conta precisa ter o jogo; sem licenças o DepotDownloader falha com erro pouco claro
         if (session.licenses.isEmpty()) {
             _state.value = SteamDownloadState.Failed("No licenses loaded yet, try again")
             return@withContext
@@ -68,11 +68,11 @@ class SteamGameDownloader(private val session: SteamSession) {
                 dd.addListener(listener)
                 dd.add(
                     AppItem(
-                        appId = SteamCeleste.APP_ID,
+                        appId = game.appId,
                         installToGameNameDirectory = false,
                         installDirectory = targetDir.absolutePath,
                         branch = branch,
-                        os = "windows",
+                        os = game.depotOs,
                         osArch = "64",
                         language = "english",
                         verify = true
@@ -85,9 +85,9 @@ class SteamGameDownloader(private val session: SteamSession) {
             if (_state.value !is SteamDownloadState.Failed) {
                 // DepotDownloader 的缓存目录不属于游戏文件
                 File(targetDir, DepotDownloader.CONFIG_DIR).deleteRecursively()
-                val ok = File(targetDir, "Celeste.exe").isFile
+                val ok = File(targetDir, game.launchFile).isFile
                 _state.value = if (ok) SteamDownloadState.Done(targetDir.absolutePath)
-                else SteamDownloadState.Failed("Celeste.exe not found after download (does this account own Celeste?)")
+                else SteamDownloadState.Failed("${game.launchFile} not found after download (does this account own ${game.displayName}?)")
             }
         } catch (e: Exception) {
             AppLog.e(TAG, "Steam 下载异常 / Steam download error", e)

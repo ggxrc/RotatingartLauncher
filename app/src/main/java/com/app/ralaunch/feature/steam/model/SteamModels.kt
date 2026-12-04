@@ -30,7 +30,63 @@ sealed class SteamCloudResult {
 
 enum class SteamCloudDirection { AUTO, PREFER_LOCAL, PREFER_REMOTE }
 
-/** Celeste 在 Steam 上的固定信息 */
-object SteamCeleste {
-    const val APP_ID = 504230
+/**
+ * Jogos baixáveis pela Steam, com o depot a usar e como sincronizar os saves.
+ *
+ * @property depotOs plataforma do depot: Celeste usa o build Windows (FNA), Terraria o build
+ *   Linux x64, que é o mesmo conteúdo do instalador GOG (.sh) que o app já sabe rodar.
+ * @property launchFile arquivo que precisa existir depois do download.
+ * @property saveDirName pasta do jogo em `$XDG_DATA_HOME`.
+ * @property localSaveDirs subpastas de [saveDirName] que contêm saves.
+ * @property cloudPrefix prefixo usado ao subir um arquivo que ainda não existe na nuvem.
+ */
+enum class SteamGame(
+    val appId: Int,
+    val displayName: String,
+    val depotOs: String,
+    val launchFile: String,
+    val saveDirName: String,
+    val localSaveDirs: List<String>,
+    val cloudPrefix: String,
+    private val saveExtensions: List<String>
+) {
+    CELESTE(
+        appId = 504230,
+        displayName = "Celeste",
+        depotOs = "windows",
+        launchFile = "Celeste.exe",
+        saveDirName = "Celeste",
+        localSaveDirs = listOf("Saves"),
+        cloudPrefix = "%GameInstall%",
+        saveExtensions = listOf(".celeste")
+    ),
+    TERRARIA(
+        appId = 105600,
+        displayName = "Terraria",
+        depotOs = "linux",
+        launchFile = "Terraria.exe",
+        saveDirName = "Terraria",
+        // Na nuvem o Terraria usa "players/" e "worlds/" (minúsculas, sem prefixo de raiz)
+        localSaveDirs = listOf("Players", "Worlds"),
+        cloudPrefix = "",
+        saveExtensions = listOf(".plr", ".wld", ".map")
+    );
+
+    fun isSave(relativePath: String) = saveExtensions.any { relativePath.endsWith(it, ignoreCase = true) }
+
+    /** Ajusta a caixa da primeira pasta do caminho da nuvem para a pasta local (`players/x` -> `Players/x`). */
+    fun cloudToLocal(cloudRel: String): String {
+        val first = cloudRel.substringBefore('/')
+        val local = localSaveDirs.firstOrNull { it.equals(first, ignoreCase = true) } ?: return cloudRel
+        return local + cloudRel.removePrefix(first)
+    }
+
+    /** Caminho na nuvem para um save local que ainda não existe lá. */
+    fun localToCloud(localRel: String): String = when (this) {
+        TERRARIA -> {
+            val first = localRel.substringBefore('/')
+            first.lowercase() + localRel.removePrefix(first)
+        }
+        else -> localRel
+    }
 }

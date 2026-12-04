@@ -2132,6 +2132,9 @@
     <string name="steam_signed_in_as">Signed in as %1$s</string>
     <string name="steam_download_celeste">Download Celeste + Everest</string>
     <string name="steam_download_hint">Requires Celeste in your Steam library (~1.2 GB).</string>
+    <string name="steam_download_terraria">Download Terraria</string>
+    <string name="steam_download_terraria_hint">Requires Terraria in your Steam library (~500 MB, Linux build).</string>
+    <string name="steam_cloud_sync_game">Sync %1$s saves</string>
     <string name="steam_downloading">Downloading… %1$d%%</string>
     <string name="steam_download_failed">Steam download failed: %1$s</string>
     <string name="steam_login_failed">Steam sign-in failed: %1$s</string>

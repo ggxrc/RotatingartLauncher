@@ -2,7 +2,7 @@
   "id": "com.app.ralaunch.tmodloader.steam",
   "name": "Steam Workshop 支持",
   "description": "用匿名 Steam3 会话接入真实 Steam 创意工坊：游戏内 Mod Browser 搜索/浏览/下载全部走 tModLoader 自己的代码路径，无需 Steam 客户端。",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "author": "RA Launcher Team",
   "dllFileName": "SteamPatch.dll",
   "entryPoint": {
@@ -10,11 +10,15 @@
     "methodName": "Initialize"
   },
   "targetGames": [
-    "tModLoader"
+    "tModLoader",
+    "Terraria",
+    "Everest"
   ],
   "priority": 500,
   "enabled": true,
   "features": [
+    "Terraria (Steam): SteamAPI.Init emulado, abre sem o cliente Steam",
+    "Celeste (Everest): SteamAPI.RestartAppIfNecessary/Init emulados, sem steam_api64 nativo",
     "匿名 Steam3 登入（不依赖 steam_api / Steam 客户端）",
     "内置 CM 列表，绕开被墙的 Web API",
     "工坊搜索、物品详情、metadata/kvtags",

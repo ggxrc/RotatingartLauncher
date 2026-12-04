@@ -12,10 +12,15 @@ internal class StartupHook
 	{
 		try
 		{
-			Console.SetOut(new StreamWriter(Console.OpenStandardOutput())
+			if (!OperatingSystem.IsAndroid())
 			{
-				AutoFlush = true
-			});
+				// Android's Console.Out already writes straight to logcat; replacing it with a raw stdout
+				// writer silently drops the console output of the game and of every other patch.
+				Console.SetOut(new StreamWriter(Console.OpenStandardOutput())
+				{
+					AutoFlush = true
+				});
+			}
 			if (Environment.GetEnvironmentVariable("RAL_STEAM_CHILD") == "1")
 			{
 				return;

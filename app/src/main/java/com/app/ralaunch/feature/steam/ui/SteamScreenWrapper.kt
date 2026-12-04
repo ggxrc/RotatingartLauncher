@@ -38,8 +38,9 @@ fun SteamScreenWrapper(
         onLogout = viewModel::logout,
         onGuardCode = viewModel::submitGuardCode,
         onGuardCancel = viewModel::cancelGuard,
-        onDownload = viewModel::downloadCelesteWithEverest,
-        onSync = viewModel::syncCloud,
+        onDownload = viewModel::download,
+        onSync = { game -> viewModel.syncCloud(game) },
+        onResolveConflict = viewModel::resolveConflict,
         onDismissConflict = viewModel::dismissConflict,
         modifier = modifier
     )
