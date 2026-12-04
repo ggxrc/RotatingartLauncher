@@ -1,7 +1,10 @@
 package com.app.ralaunch.feature.game.legacy
 
+import android.content.Context
 import android.os.Build
 import com.app.ralaunch.R
+import com.app.ralaunch.core.error.model.GameCrashReport
+import com.app.ralaunch.core.error.service.GameExitMonitor
 import com.app.ralaunch.core.platform.runtime.GameLauncher
 import com.app.ralaunch.feature.patch.data.Patch
 import com.app.ralaunch.feature.patch.data.PatchManager
@@ -235,13 +238,31 @@ class GamePresenter : GameContract.Presenter {
     override fun onGameExit(exitCode: Int, errorMessage: String?) {
         val view = this.view ?: return
 
+        // Exit code 0 does not prove success: a game may log its own fatal error and still quit cleanly.
+        val silentFailure = if (exitCode == 0) inspectCleanExit() else null
+
         view.runOnMainThread {
-            if (exitCode == 0) {
-                view.showToast(view.getStringRes(R.string.game_completed_successfully))
-            } else {
-                showCrashReport(exitCode, errorMessage)
+            when {
+                silentFailure != null -> view.showCrashReport(
+                    stackTrace = silentFailure.stackTrace,
+                    errorDetails = silentFailure.errorDetails,
+                    exceptionClass = silentFailure.exceptionClass,
+                    exceptionMessage = silentFailure.exceptionMessage
+                )
+                exitCode == 0 -> view.showToast(view.getStringRes(R.string.game_completed_successfully))
+                else -> showCrashReport(exitCode, errorMessage)
             }
         }
+    }
+
+    /** Report built from the session's console output when a clean exit hides a fatal failure. */
+    private fun inspectCleanExit(): GameCrashReport? = try {
+        val monitor = KoinJavaComponent.getOrNull<GameExitMonitor>(GameExitMonitor::class.java)
+        val context = KoinJavaComponent.get<Context>(Context::class.java)
+        monitor?.inspectCleanExit(context)
+    } catch (e: Exception) {
+        AppLog.w(TAG, "Failed to inspect clean game exit", e)
+        null
     }
 
     private fun showCrashReport(exitCode: Int, errorMessage: String?) {

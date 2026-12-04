@@ -7,6 +7,7 @@ import android.os.Process
 import com.app.ralaunch.R
 import com.app.ralaunch.RaLaunchApp
 import com.app.ralaunch.core.common.util.LocaleManager
+import com.app.ralaunch.core.error.service.GameExitMonitor
 import com.app.ralaunch.core.error.ui.CrashReportActivity
 import com.app.ralaunch.core.logging.AppLog
 import java.io.PrintWriter
@@ -15,6 +16,7 @@ import java.lang.ref.WeakReference
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import org.koin.java.KoinJavaComponent
 
 /**
  * Crash-only process error handler.
@@ -67,7 +69,18 @@ object ErrorHandler {
             return
         }
 
+        markGameSessionReported()
         killProcess()
+    }
+
+    /**
+     * The crash was just reported from this process; make sure the launcher does not report the same
+     * exit a second time (no-op unless this is the game process that owns the session marker).
+     */
+    private fun markGameSessionReported() {
+        runCatching {
+            KoinJavaComponent.getOrNull<GameExitMonitor>(GameExitMonitor::class.java)?.markSessionFinished()
+        }
     }
 
     private fun getStackTrace(context: Context, throwable: Throwable): String {

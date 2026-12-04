@@ -25,6 +25,7 @@ import com.app.ralaunch.core.common.SettingsAccess
 import com.app.ralaunch.core.common.util.DensityAdapter
 import com.app.ralaunch.core.common.util.LocaleManager
 import com.app.ralaunch.core.error.ErrorHandler
+import com.app.ralaunch.core.error.service.GameExitMonitor
 import com.app.ralaunch.core.error.ui.CrashReportActivity
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.core.model.ThemeMode
@@ -151,6 +152,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
     private var fullscreenManager: GameFullscreenManager? = null
     private val refreshRateService: RefreshRateService by inject()
     private val touchDiagnostics: TouchInputDiagnostics by inject()
+    private val gameExitMonitor: GameExitMonitor by inject()
 
     // ==================== SDL 胶水层扩展点 ====================
 
@@ -186,6 +188,11 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // A native abort kills this whole process, so leave a marker the launcher process can use to
+        // notice (and report) a game that never got to exit cleanly. Removed again in onDestroy.
+        gameExitMonitor.markSessionStarted(
+            intent.getStringExtra(EXTRA_GAME_STORAGE_ID) ?: intent.getStringExtra(EXTRA_GAME_ID)
+        )
         composeOwner.onCreate(savedInstanceState)
         DensityAdapter.adapt(this, true)
         applyThemeMode()
@@ -383,6 +390,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
 
     override fun onDestroy() {
         AppLog.d(TAG, "GameActivitySdl2.onDestroy()")
+        gameExitMonitor.markSessionFinished()
         composeOwner.onDestroy()
         virtualControlsManager.stop()
         touchDiagnostics.stop()

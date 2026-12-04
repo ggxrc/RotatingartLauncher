@@ -16,6 +16,7 @@ import com.app.ralaunch.core.di.service.SettingsRepositoryServiceV2
 import com.app.ralaunch.core.di.service.StoragePathsProviderServiceV1
 import com.app.ralaunch.core.di.service.ThemeManagerServiceV1
 import com.app.ralaunch.core.di.service.VibrationManagerServiceV1
+import com.app.ralaunch.core.error.service.GameExitMonitor
 import com.app.ralaunch.core.logging.LogFilePolicy
 import com.app.ralaunch.core.logging.LogLevel
 import com.app.ralaunch.core.logging.contract.Logger
@@ -172,6 +173,10 @@ val appModule = module {
 
     single {
         GameLaunchManager(androidContext())
+    }
+
+    single {
+        GameExitMonitor(androidContext())
     }
 
     single {

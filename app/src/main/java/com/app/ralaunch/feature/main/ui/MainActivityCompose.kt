@@ -79,6 +79,8 @@ import coil.compose.AsyncImage
 import com.app.ralaunch.R
 import com.app.ralaunch.core.common.util.FileUtils
 import com.app.ralaunch.core.error.ErrorHandler
+import com.app.ralaunch.core.error.service.GameExitMonitor
+import com.app.ralaunch.core.error.ui.CrashReportActivity
 import com.app.ralaunch.core.common.MessageHelper
 import com.app.ralaunch.core.common.SettingsAccess
 import com.app.ralaunch.core.logging.AppLog
@@ -128,6 +130,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 import org.koin.compose.KoinContext
 import org.koin.compose.viewmodel.koinViewModel
 import java.io.File
@@ -139,6 +142,7 @@ class MainActivityCompose : BaseActivity() {
     // Managers
     private lateinit var themeManager: ThemeManagerServiceV1
     private lateinit var permissionManager: PermissionManagerServiceV1
+    private val gameExitMonitor: GameExitMonitor by inject()
 
     private val navState = NavState()
     private var activeUpdateDownloadId: Long = -1L
@@ -205,6 +209,7 @@ class MainActivityCompose : BaseActivity() {
 
         ErrorHandler.init(this)
         resumePendingInstallIfPossible()
+        reportAbnormalGameExitIfAny()
     }
 
     override fun onPause() {
@@ -230,6 +235,25 @@ class MainActivityCompose : BaseActivity() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         themeManager.handleConfigurationChanged(newConfig)
+    }
+
+    /**
+     * A native abort (e.g. CoreCLR terminating) kills the `:game` process outright, so the game process
+     * cannot show anything itself. Once we are back in the foreground, surface what happened.
+     */
+    private fun reportAbnormalGameExitIfAny() {
+        lifecycleScope.launch {
+            val report = runCatching { gameExitMonitor.consumeAbnormalExit(this@MainActivityCompose) }
+                .onFailure { AppLog.w("MainActivityCompose", "Failed to check previous game exit: ${it.message}") }
+                .getOrNull() ?: return@launch
+            CrashReportActivity.launch(
+                context = this@MainActivityCompose,
+                stackTrace = report.stackTrace,
+                errorDetails = report.errorDetails,
+                exceptionClass = report.exceptionClass,
+                exceptionMessage = report.exceptionMessage
+            )
+        }
     }
 
     // ==================== Init ====================
