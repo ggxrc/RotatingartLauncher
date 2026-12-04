@@ -1,8 +1,8 @@
 {
   "id": "com.app.ralaunch.everest.fix",
   "name": "Everest Android 修复补丁",
-  "description": "修复 Everest 在 Android 平台上因尝试重启造成的崩溃",
-  "version": "1.0.0",
+  "description": "修复 Everest 在 Android 平台上因尝试重启造成的崩溃，并修复 FMOD 在未附加到 JVM 的线程中初始化失败 (ERR_INTERNAL) 的问题",
+  "version": "1.0.1",
   "author": "RA Launcher Team",
   "dllFileName": "EverestPatch.dll",
   "entryPoint": {

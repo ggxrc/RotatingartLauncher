@@ -5,6 +5,7 @@ import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.R
 import com.app.ralaunch.RaLaunchApp
 import com.app.ralaunch.core.common.util.FileUtils
+import com.app.ralaunch.core.platform.runtime.AssemblyPatcher
 import com.app.ralaunch.feature.installer.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +13,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
-import java.io.RandomAccessFile
 import java.util.zip.ZipInputStream
 
 /**
@@ -492,17 +492,9 @@ class SmapiInstallPlugin : BaseInstallPlugin() {
         }
     }
     
+    /** x64-only IL assemblies cannot be bound by CoreCLR on arm64; re-label them as ARM64. */
     private fun patchPeArchitecture(file: File) {
-        try {
-            RandomAccessFile(file, "rw").use { raf ->
-                raf.seek(0x85)
-                val archByte = raf.readByte().toInt() and 0xFF
-                if (archByte == 0x86) {
-                    raf.seek(0x85)
-                    raf.writeByte(0xAA)
-                }
-            }
-        } catch (e: Exception) { /* 忽略 */ }
+        AssemblyPatcher.patchPeMachineToArm64(file)
     }
     
     // ==================== JSON 配置修补 ====================

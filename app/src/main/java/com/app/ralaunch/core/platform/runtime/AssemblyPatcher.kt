@@ -8,6 +8,9 @@ import com.app.ralaunch.core.common.util.TemporaryFileAcquirer
 import org.koin.java.KoinJavaComponent
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -23,6 +26,15 @@ object AssemblyPatcher {
     const val MONOMOD_DIR = "monomod"
     private const val ASSETS_MONOMOD_ZIP = "MonoMod.zip"
     private const val BUNDLE_STATE_FILE = "bundle-state.json"
+
+    private const val PE_MIN_FILE_SIZE = 0x200L
+    private const val PE_DOS_MAGIC = 0x5A4D // "MZ"
+    private const val PE_SIGNATURE = 0x00004550 // "PE\0\0"
+    private const val PE_MACHINE_AMD64 = 0x8664
+    private const val PE_MACHINE_ARM64 = 0xAA64
+    private const val PE_OPTIONAL_MAGIC_PE32_PLUS = 0x20B
+    private const val PE32_PLUS_CLR_DIRECTORY_OFFSET = 112 + 14 * 8 // data directory #14 (COM descriptor)
+    private const val COMIMAGE_FLAGS_ILONLY = 0x1
 
     /** Refresh the shared bundle and existing game copies after an APK update. */
     @JvmStatic
@@ -136,6 +148,99 @@ object AssemblyPatcher {
         } catch (e: Exception) {
             AppLog.e(TAG, "应用补丁失败", e)
             -1
+        }
+    }
+
+    /**
+     * Re-labels x64-only managed assemblies in the top level of [gameDirectory] as ARM64.
+     *
+     * Some games ship pure-IL assemblies compiled with PlatformTarget=x64 (the Steamworks.NET.dll of
+     * Celeste/Everest is one). CoreCLR on arm64 refuses to bind them ("The assembly architecture is not
+     * compatible with the current process architecture"), which surfaces as a FileNotFoundException the
+     * first time a method touching them is JIT-compiled. Because that happens inside the JIT, it aborts
+     * the whole process (SIGABRT, "libc++abi: terminating") when MonoMod's JIT hook - installed by the
+     * startup patches - sits between the JIT and the runtime.
+     *
+     * @return the number of files that were modified
+     */
+    @JvmStatic
+    fun ensureArm64CompatibleAssemblies(gameDirectory: String): Int {
+        val dlls = File(gameDirectory).listFiles { f -> f.isFile && f.name.endsWith(".dll", ignoreCase = true) }
+            ?: return 0
+        var patched = 0
+        for (dll in dlls) {
+            if (patchPeMachineToArm64(dll)) {
+                patched++
+                AppLog.i(TAG, "Re-labelled x64-only managed assembly as ARM64: ${dll.name}")
+            }
+        }
+        return patched
+    }
+
+    /**
+     * Rewrites the COFF machine type of a pure-IL (IL-only, no ReadyToRun code) PE32+ assembly from
+     * AMD64 to ARM64. Anything else (native DLLs, ReadyToRun images, AnyCPU/ARM64 assemblies) is left
+     * untouched.
+     *
+     * @return true when the file was modified
+     */
+    @JvmStatic
+    fun patchPeMachineToArm64(file: File): Boolean {
+        return try {
+            RandomAccessFile(file, "rw").use { raf ->
+                val length = raf.length()
+                if (length < PE_MIN_FILE_SIZE) return false
+
+                fun readAt(offset: Long, size: Int): ByteBuffer? {
+                    if (offset < 0 || size < 0 || offset + size > length) return null
+                    val bytes = ByteArray(size)
+                    raf.seek(offset)
+                    raf.readFully(bytes)
+                    return ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+                }
+
+                if ((readAt(0, 2)?.short?.toInt() ?: return false) != PE_DOS_MAGIC) return false
+                val peOffset = (readAt(0x3C, 4)?.int ?: return false).toLong() and 0xFFFFFFFFL
+                val coff = readAt(peOffset, 24) ?: return false
+                if (coff.getInt(0) != PE_SIGNATURE) return false
+                if ((coff.getShort(4).toInt() and 0xFFFF) != PE_MACHINE_AMD64) return false
+                val sectionCount = coff.getShort(6).toInt() and 0xFFFF
+                val optionalHeaderSize = coff.getShort(20).toInt() and 0xFFFF
+
+                val optionalOffset = peOffset + 24
+                val optional = readAt(optionalOffset, optionalHeaderSize) ?: return false
+                if ((optional.getShort(0).toInt() and 0xFFFF) != PE_OPTIONAL_MAGIC_PE32_PLUS) return false
+                if (optionalHeaderSize < PE32_PLUS_CLR_DIRECTORY_OFFSET + 8) return false
+
+                val clrRva = optional.getInt(PE32_PLUS_CLR_DIRECTORY_OFFSET).toLong() and 0xFFFFFFFFL
+                if (clrRva == 0L) return false // native image, not an assembly
+
+                // Map the CLR header RVA to a file offset through the section table.
+                val sections = readAt(optionalOffset + optionalHeaderSize, sectionCount * 40) ?: return false
+                var clrFileOffset = -1L
+                for (i in 0 until sectionCount) {
+                    val virtualAddress = sections.getInt(i * 40 + 12).toLong() and 0xFFFFFFFFL
+                    val rawSize = sections.getInt(i * 40 + 16).toLong() and 0xFFFFFFFFL
+                    val rawPointer = sections.getInt(i * 40 + 20).toLong() and 0xFFFFFFFFL
+                    if (clrRva >= virtualAddress && clrRva < virtualAddress + rawSize) {
+                        clrFileOffset = rawPointer + (clrRva - virtualAddress)
+                        break
+                    }
+                }
+                if (clrFileOffset < 0) return false
+
+                // IMAGE_COR20_HEADER: Flags @ 16, ManagedNativeHeader (ReadyToRun) @ 64.
+                val cor = readAt(clrFileOffset, 72) ?: return false
+                if (cor.getInt(16) and COMIMAGE_FLAGS_ILONLY == 0) return false
+                if (cor.getLong(64) != 0L) return false
+
+                raf.seek(peOffset + 4)
+                raf.write(byteArrayOf((PE_MACHINE_ARM64 and 0xFF).toByte(), (PE_MACHINE_ARM64 shr 8).toByte()))
+                true
+            }
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Could not inspect/patch PE architecture of ${file.name}: ${e.message}")
+            false
         }
     }
 

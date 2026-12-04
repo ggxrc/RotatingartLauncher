@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 
 namespace EverestPatch;
@@ -109,6 +110,69 @@ public static class Patcher
     private static void ApplyPatchesInternal(Assembly assembly)
     {
         CelesteModBOOTSetupNativeLibPathsHarmonyPatch(assembly);
+        CelesteAudioInitHarmonyPatch(assembly);
+    }
+
+    /// <summary>
+    /// SDL 导出的 JNI 辅助函数：若当前线程尚未附加到 JVM，则附加（线程退出时由 SDL 自动分离）。
+    /// SDL helper that returns the JNIEnv of the calling thread, attaching the thread to the JVM
+    /// first when needed (and detaching it automatically when the thread exits).
+    /// </summary>
+    [DllImport("SDL2", EntryPoint = "SDL_AndroidGetJNIEnv")]
+    private static extern IntPtr SDL_AndroidGetJNIEnv();
+
+    /// <summary>
+    /// 给 Celeste.Audio.Init 打补丁：FMOD (Android) 初始化时会通过 JNI 获取 JNIEnv，
+    /// 而 Celeste 在 GameLoader 工作线程（.NET 创建的原生线程，未附加到 JVM）里调用 Audio.Init，
+    /// 导致 FMOD_JNI_GetEnv 失败、Studio.System.initialize 返回 ERR_INTERNAL。
+    /// 在 Init 之前把当前线程附加到 JVM 即可。
+    ///
+    /// Patches Celeste.Audio.Init: on Android FMOD fetches the JNIEnv while initializing, but Celeste calls
+    /// Audio.Init from its loader worker thread (a native thread created by .NET that is not attached to
+    /// the JVM), so FMOD_JNI_GetEnv fails and Studio.System.initialize returns ERR_INTERNAL.
+    /// Attaching the calling thread to the JVM right before Init fixes it.
+    /// </summary>
+    public static void CelesteAudioInitHarmonyPatch(Assembly assembly)
+    {
+        var audioType = assembly.GetType("Celeste.Audio");
+        if (audioType == null)
+        {
+            Console.WriteLine("[EverestPatch] Celeste.Audio type not found");
+            return;
+        }
+
+        var originalMethod = audioType.GetMethod(
+            "Init",
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+            null,
+            Type.EmptyTypes,
+            null);
+
+        if (originalMethod == null)
+        {
+            Console.WriteLine("[EverestPatch] Celeste.Audio.Init method not found");
+            return;
+        }
+
+        _harmony!.Patch(originalMethod, prefix: new HarmonyMethod(typeof(Patcher), nameof(CelesteAudioInit_Prefix)));
+
+        Console.WriteLine("[EverestPatch] Celeste.Audio.Init patch applied successfully!");
+    }
+
+    public static void CelesteAudioInit_Prefix()
+    {
+        try
+        {
+            IntPtr env = SDL_AndroidGetJNIEnv();
+            Console.WriteLine(env != IntPtr.Zero
+                ? "[EverestPatch] Attached Celeste.Audio.Init thread to the JVM (FMOD needs a JNIEnv)."
+                : "[EverestPatch] SDL_AndroidGetJNIEnv returned null; FMOD initialization may fail.");
+        }
+        catch (Exception ex)
+        {
+            // Never block audio initialization because of the attach helper (e.g. non-Android hosts).
+            Console.WriteLine($"[EverestPatch] Failed to attach thread to the JVM: {ex.Message}");
+        }
     }
 
     public static void CelesteModBOOTSetupNativeLibPathsHarmonyPatch(Assembly assembly)

@@ -297,6 +297,10 @@ object GameLauncher {
                 throw IllegalStateException("Cannot update MonoMod dependencies; see AssemblyPatcher logs")
             }
 
+            // x64-only managed assemblies (e.g. Celeste's Steamworks.NET.dll) cannot be bound by CoreCLR on
+            // arm64 and make the JIT fail (see AssemblyPatcher.ensureArm64CompatibleAssemblies).
+            AssemblyPatcher.ensureArm64CompatibleAssemblies(File(assemblyPath).parentFile!!.absolutePath)
+
             EnvVarsManager.quickSetEnvVars(
                 // 启动钩子配置
                 // Startup hooks configuration
