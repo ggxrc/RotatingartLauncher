@@ -40,6 +40,9 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
 
+      - name: Run Olympus dependency graph tests
+        run: ./gradlew testDebugUnitTest --tests "com.app.ralaunch.feature.olympus.ModDependencyGraphTest"
+
       - name: Build debug APK
         run: ./gradlew assembleDebug
 
