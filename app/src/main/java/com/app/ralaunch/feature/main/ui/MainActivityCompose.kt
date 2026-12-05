@@ -565,14 +565,6 @@ class MainActivityCompose : BaseActivity() {
     @Composable
     private fun MainScreenWrapper() {
         val viewModel: MainViewModel = koinViewModel()
-        // Mesmo ViewModel de Configurações que o SettingsScreenWrapper usa
-        // (activity-scoped): o atalho de Downloads abre direto a aba Conexões.
-        val settingsViewModel: SettingsViewModel =
-            koinViewModel(viewModelStoreOwner = this@MainActivityCompose)
-        val openConnections = {
-            settingsViewModel.onEvent(SettingsEvent.SelectCategory(SettingsCategory.CONNECTIONS))
-            navState.navigateToSettings()
-        }
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val lifecycleOwner = LocalLifecycleOwner.current
         var showSplash by remember { mutableStateOf(true) }
@@ -640,6 +632,14 @@ class MainActivityCompose : BaseActivity() {
         state: MainUiState,
         onEvent: (MainUiEvent) -> Unit
     ) {
+        // Mesmo ViewModel de Configurações que o SettingsScreenWrapper usa
+        // (activity-scoped): o atalho de Downloads abre direto a aba Conexões.
+        val settingsViewModel: SettingsViewModel =
+            koinViewModel(viewModelStoreOwner = this@MainActivityCompose)
+        val openConnections = {
+            settingsViewModel.onEvent(SettingsEvent.SelectCategory(SettingsCategory.CONNECTIONS))
+            navState.navigateToSettings()
+        }
         val installerActions = rememberInstallerRouteActions()
         val hazeState = remember { HazeState() }
         val gameRendererOptions = remember { buildRendererOptions() }
