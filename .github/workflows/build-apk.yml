@@ -170,25 +170,24 @@ jobs:
           compression-level: 6
 
       # ==================== Safe Release 版本构建 ====================
-      - name: Generate Signing Key
+      - name: Restore Fixed Signing Key
         id: gen_key
         if: (github.event_name != 'workflow_dispatch' || inputs.build_safe)
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          keytool -genkey -v \
-            -keystore debug.keystore \
-            -alias androiddebugkey \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -storepass android \
-            -keypass android \
-            -dname "CN=Android Debug, O=Android, C=US" 2>&1 | tee keygen.log
-          
-          if [ ! -f "debug.keystore" ]; then
-            echo "::error::密钥生成失败"
+          if [ -z "$DEBUG_KEYSTORE_B64" ]; then
+            echo "::error::Secret DEBUG_KEYSTORE_B64 ausente"
             exit 1
           fi
-          
+
+          printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > debug.p12
+
+          if [ ! -s "debug.p12" ]; then
+            echo "::error::Falha ao restaurar a chave de assinatura"
+            exit 1
+          fi
+
           echo "keystore_generated=true" >> $GITHUB_OUTPUT
 
       - name: Build Safe Release APK
@@ -223,7 +222,7 @@ jobs:
           echo "签名文件: $UNSIGNED"
           
           ${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner sign \
-            --ks debug.keystore \
+            --ks debug.p12 \
             --ks-key-alias androiddebugkey \
             --ks-pass pass:android \
             --key-pass pass:android \
@@ -238,7 +237,7 @@ jobs:
           # 验证签名
           ${ANDROID_HOME}/build-tools/${ANDROID_BUILD_TOOLS}/apksigner verify -v "$RELEASE_DIR/app-release-safe.apk" | head -5
           
-          rm -f "$UNSIGNED" "$UNSIGNED.idsig" debug.keystore
+          rm -f "$UNSIGNED" "$UNSIGNED.idsig" debug.p12
           
           echo "file=$RELEASE_DIR/app-release-safe.apk" >> $GITHUB_OUTPUT
           echo "size=$(du -h "$RELEASE_DIR/app-release-safe.apk" | cut -f1)" >> $GITHUB_OUTPUT
@@ -265,7 +264,7 @@ jobs:
           # 清理构建产物（保留已上传的 artifact）
           rm -rf app/build/outputs/apk/*/temp_* 2>/dev/null || true
           rm -rf app/build/intermediates 2>/dev/null || true
-          rm -f *.log debug.keystore 2>/dev/null || true
+          rm -f *.log debug.p12 2>/dev/null || true
           
           # 清理 SDK 安装日志
           rm -f sdk-install.log keygen.log sign.log 2>/dev/null || true
