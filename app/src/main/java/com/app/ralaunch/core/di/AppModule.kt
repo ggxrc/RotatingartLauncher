@@ -38,6 +38,7 @@ import com.app.ralaunch.feature.gog.data.api.GogAuthClient
 import com.app.ralaunch.feature.gog.data.api.GogWebsiteApi
 import com.app.ralaunch.feature.gog.domain.ModLoaderConfigManager
 import com.app.ralaunch.feature.gog.vm.GogViewModel
+import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
 import com.app.ralaunch.feature.steam.data.SteamSession
 import com.app.ralaunch.feature.steam.data.SteamTokenStore
@@ -212,6 +213,8 @@ val appModule = module {
     single { SteamSession(androidContext(), get()) }
 
     single { SteamGameDownloader(get()) }
+
+    single { SteamAutoSyncCoordinator(androidContext(), get(), get()) }
 
     // Olympus (Celeste/Everest mod manager)
     single { OlympusApiClient() }

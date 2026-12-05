@@ -7,6 +7,7 @@ import com.app.ralaunch.feature.steam.model.SteamGuardChallenge
 import com.app.ralaunch.feature.steam.model.SteamGuardType
 import com.app.ralaunch.feature.steam.model.SteamLoginState
 import `in`.dragonbra.javasteam.enums.EOSType
+import `in`.dragonbra.javasteam.enums.EPersonaState
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
 import `in`.dragonbra.javasteam.steam.discovery.FileServerListProvider
@@ -14,9 +15,12 @@ import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclie
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
 import `in`.dragonbra.javasteam.steam.authentication.CredentialsAuthSession
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
+import `in`.dragonbra.javasteam.steam.handlers.steamapps.GamePlayedInfo
 import `in`.dragonbra.javasteam.steam.handlers.steamapps.License
+import `in`.dragonbra.javasteam.steam.handlers.steamapps.SteamApps
 import `in`.dragonbra.javasteam.steam.handlers.steamapps.callback.LicenseListCallback
 import `in`.dragonbra.javasteam.steam.handlers.steamcloud.SteamCloud
+import `in`.dragonbra.javasteam.steam.handlers.steamfriends.SteamFriends
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.SteamUser
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback
@@ -87,6 +91,8 @@ class SteamSession(
         private set
 
     private var steamUser: SteamUser? = null
+    private var steamApps: SteamApps? = null
+    private var steamFriends: SteamFriends? = null
     private var pumpJob: Job? = null
     private var authJob: Job? = null
     private var guardAnswer: CompletableDeferred<String>? = null
@@ -96,6 +102,32 @@ class SteamSession(
 
     val isLoggedIn: Boolean get() = _state.value is SteamLoginState.LoggedIn
     fun hasSavedSession(): Boolean = tokenStore.load() != null
+
+    /**
+     * Transmite pra Steam que o usuário está jogando [appId], ou limpa a
+     * presença com null. Best-effort: sem sessão ativa não faz nada e uma
+     * falha aqui nunca pode derrubar o lançamento do jogo.
+     *
+     * Assinaturas conferidas no JavaSteam 1.8.0:
+     * `SteamApps.notifyGamesPlayed(List<GamePlayedInfo>, EOSType, Int, Boolean)`,
+     * overload só com `EOSType` para limpar, e
+     * `SteamFriends.setPersonaState(EPersonaState)`.
+     */
+    fun setPlaying(appId: Int?) {
+        if (!isLoggedIn) return
+        runCatching {
+            if (appId == null) {
+                steamApps?.notifyGamesPlayed(EOSType.AndroidUnknown)
+            } else {
+                steamFriends?.setPersonaState(EPersonaState.Online)
+                steamApps?.notifyGamesPlayed(
+                    listOf(GamePlayedInfo(gameId = appId.toLong())),
+                    EOSType.AndroidUnknown
+                )
+            }
+            AppLog.i(TAG, "Steam presence playing=${appId ?: "cleared"}")
+        }.onFailure { AppLog.w(TAG, "Steam presence update failed: ${it.message}") }
+    }
 
     /** 使用保存的 refresh token 恢复会话；没有保存的会话时返回 false。 */
     suspend fun resume(): Boolean {
@@ -167,6 +199,8 @@ class SteamSession(
             client = steam
             steamUser = steam.getHandler(SteamUser::class.java)
             steamCloud = steam.getHandler(SteamCloud::class.java)
+            steamApps = steam.getHandler(SteamApps::class.java)
+            steamFriends = steam.getHandler(SteamFriends::class.java)
 
             // Callbacks de um cliente já descartado (ex.: o resume ao abrir a tela) não podem
             // derrubar a tentativa atual.
@@ -302,6 +336,8 @@ class SteamSession(
         client = null
         steamUser = null
         steamCloud = null
+        steamApps = null
+        steamFriends = null
         licenses = emptyList()
     }
 
