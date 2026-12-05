@@ -141,6 +141,21 @@ import com.app.ralaunch.feature.settings.vm.SettingsEffect
 import com.app.ralaunch.feature.settings.vm.SettingsEvent
 import com.app.ralaunch.feature.settings.vm.SettingsUiState
 import com.app.ralaunch.feature.settings.vm.SettingsViewModel
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.ralaunch.feature.gog.ui.components.GogEmbeddedWebLogin
+import com.app.ralaunch.feature.gog.vm.GogUiEffect
+import com.app.ralaunch.feature.gog.vm.GogViewModel
+import com.app.ralaunch.feature.steam.model.SteamLoginState
+import com.app.ralaunch.feature.steam.ui.SteamCloudSyncContent
+import com.app.ralaunch.feature.steam.ui.components.SteamGuardDialog
+import com.app.ralaunch.feature.steam.ui.components.SteamLoginForm
+import com.app.ralaunch.feature.steam.vm.SteamUiEffect
+import com.app.ralaunch.feature.steam.vm.SteamViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import java.util.Locale
@@ -203,6 +218,8 @@ fun SettingsScreenWrapper(
                 assetStatusSummaryState = assetStatusSummaryState
             )
 
+            SettingsCategory.CONNECTIONS -> ConnectionsSettingsPane()
+
             SettingsCategory.DEVELOPER -> DeveloperSettingsPane(
                 navState = navState,
                 viewModel = viewModel,
@@ -230,6 +247,189 @@ private fun SettingsPaneColumn(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
+}
+
+/**
+ * Aba Conexões: login/logout e estado das contas Steam e GOG. É aqui — e só
+ * aqui — que o login acontece; Downloads, sync automático e presença usam a
+ * sessão destes ViewModels.
+ */
+@Composable
+private fun ConnectionsSettingsPane() {
+    val context = LocalContext.current
+    val steamViewModel: SteamViewModel = koinViewModel()
+    val gogViewModel: GogViewModel = koinViewModel()
+    val steamState by steamViewModel.uiState.collectAsStateWithLifecycle()
+    val gogState by gogViewModel.uiState.collectAsStateWithLifecycle()
+    var showGogLogin by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        steamViewModel.resumeIfSaved()
+        gogViewModel.loadConnectionState()
+    }
+
+    LaunchedEffect(steamViewModel, context) {
+        steamViewModel.effect.collect { effect ->
+            when (effect) {
+                is SteamUiEffect.ShowToast ->
+                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is SteamUiEffect.NavigateToImport -> Unit
+            }
+        }
+    }
+
+    LaunchedEffect(gogViewModel, context) {
+        gogViewModel.effect.collect { effect ->
+            when (effect) {
+                is GogUiEffect.ShowToast ->
+                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                is GogUiEffect.OpenUrl ->
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(effect.url)))
+                is GogUiEffect.NavigateToImport -> Unit
+            }
+        }
+    }
+
+    // Login da GOG concluído fecha o diálogo sozinho.
+    LaunchedEffect(gogState.gogUiState.isLoggedIn) {
+        if (gogState.gogUiState.isLoggedIn) showGogLogin = false
+    }
+
+    SettingsPaneColumn {
+        SettingsSection(title = androidStringResource(R.string.connections_steam_section)) {
+            when (val login = steamState.login) {
+                is SteamLoginState.LoggedIn -> {
+                    Text(
+                        text = androidStringResource(R.string.steam_signed_in_as, login.accountName),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = AppTokens.colors.textPrimary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    Text(
+                        text = androidStringResource(R.string.connections_steam_downloads_note),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppTokens.colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        SteamCloudSyncContent(
+                            state = steamState,
+                            onSync = { game -> steamViewModel.syncCloud(game) },
+                            onResolveConflict = steamViewModel::resolveConflict,
+                            onDismissConflict = steamViewModel::dismissConflict
+                        )
+                    }
+                    SettingsDivider()
+                    ClickableSettingItem(
+                        title = androidStringResource(R.string.steam_logout),
+                        subtitle = login.accountName,
+                        icon = Icons.AutoMirrored.Filled.ExitToApp,
+                        onClick = { steamViewModel.logout() }
+                    )
+                }
+                is SteamLoginState.Connecting, is SteamLoginState.NeedsGuard -> {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        CircularProgressIndicator()
+                        Text(androidStringResource(R.string.steam_connecting))
+                    }
+                }
+                else -> {
+                    if (login is SteamLoginState.Failed) {
+                        Text(
+                            text = androidStringResource(R.string.steam_login_failed, login.message),
+                            color = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
+                    Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                        SteamLoginForm(steamViewModel::login)
+                    }
+                }
+            }
+        }
+
+        SettingsSection(title = androidStringResource(R.string.connections_gog_section)) {
+            val gogUiState = gogState.gogUiState
+            if (gogUiState.isLoggedIn) {
+                Text(
+                    text = gogUiState.username.ifBlank { gogUiState.email },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = AppTokens.colors.textPrimary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                if (gogUiState.email.isNotBlank() && gogUiState.username.isNotBlank()) {
+                    Text(
+                        text = gogUiState.email,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = AppTokens.colors.textSecondary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+                Text(
+                    text = androidStringResource(R.string.connections_gog_downloads_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppTokens.colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                SettingsDivider()
+                ClickableSettingItem(
+                    title = androidStringResource(R.string.steam_logout),
+                    subtitle = gogUiState.username.ifBlank { gogUiState.email },
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    onClick = { gogViewModel.onLogout() }
+                )
+            } else {
+                Text(
+                    text = androidStringResource(R.string.connections_gog_downloads_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AppTokens.colors.textSecondary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+                OutlinedButton(
+                    onClick = { showGogLogin = true },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                ) {
+                    Text(androidStringResource(R.string.steam_login))
+                }
+                if (gogUiState.error != null) {
+                    Text(
+                        text = gogUiState.error,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    (steamState.login as? SteamLoginState.NeedsGuard)?.let {
+        SteamGuardDialog(it, steamViewModel::submitGuardCode, steamViewModel::cancelGuard)
+    }
+
+    if (showGogLogin) {
+        AlertDialog(
+            onDismissRequest = { showGogLogin = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false),
+            title = { Text("GOG") },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth().height(560.dp)) {
+                    GogEmbeddedWebLogin(
+                        onLoginSuccess = gogViewModel::onWebLogin,
+                        onLoginFailed = gogViewModel::showError
+                    )
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showGogLogin = false }) {
+                    Text(androidStringResource(R.string.steam_cancel))
+                }
+            }
+        )
+    }
 }
 
 @Composable

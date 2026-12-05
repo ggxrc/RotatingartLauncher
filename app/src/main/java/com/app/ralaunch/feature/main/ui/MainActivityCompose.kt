@@ -123,7 +123,10 @@ import com.app.ralaunch.feature.patch.ui.PatchManagementSubScreen
 import com.app.ralaunch.feature.olympus.ui.OlympusScreen
 import com.app.ralaunch.feature.settings.ui.LogViewerSubScreen
 import com.app.ralaunch.feature.settings.ui.RESTORE_SETTINGS_AFTER_RECREATE_KEY
+import com.app.ralaunch.feature.settings.ui.SettingsCategory
 import com.app.ralaunch.feature.settings.ui.SettingsScreenWrapper
+import com.app.ralaunch.feature.settings.vm.SettingsEvent
+import com.app.ralaunch.feature.settings.vm.SettingsViewModel
 import com.app.ralaunch.feature.settings.ui.buildRendererOptions
 import dev.chrisbanes.haze.HazeState
 import dev.jeziellago.compose.markdowntext.MarkdownText
@@ -562,6 +565,14 @@ class MainActivityCompose : BaseActivity() {
     @Composable
     private fun MainScreenWrapper() {
         val viewModel: MainViewModel = koinViewModel()
+        // Mesmo ViewModel de Configurações que o SettingsScreenWrapper usa
+        // (activity-scoped): o atalho de Downloads abre direto a aba Conexões.
+        val settingsViewModel: SettingsViewModel =
+            koinViewModel(viewModelStoreOwner = this@MainActivityCompose)
+        val openConnections = {
+            settingsViewModel.onEvent(SettingsEvent.SelectCategory(SettingsCategory.CONNECTIONS))
+            navState.navigateToSettings()
+        }
         val state by viewModel.uiState.collectAsStateWithLifecycle()
         val lifecycleOwner = LocalLifecycleOwner.current
         var showSplash by remember { mutableStateOf(true) }
@@ -743,9 +754,11 @@ class MainActivityCompose : BaseActivity() {
                                     DownloadScreenWrapper(
                                         onBack = { navState.navigateToGames() },
                                         onNavigateToImport = openImport,
+                                        onOpenConnections = openConnections,
                                         modifier = contentModifier
                                     )
-                                }
+                                },
+                                onOpenConnections = openConnections
                             )
                         }
                         is Screen.Announcements -> AnnouncementScreenWrapper()

@@ -21,7 +21,17 @@ class GogAuthClient(context: Context) {
     private val prefs = appContext.getSharedPreferences(
         GogConstants.PREF_NAME, Context.MODE_PRIVATE
     )
-    
+
+    /**
+     * Tokens agora vivem criptografados no Keystore ([GogTokenStore]); as
+     * preferências antigas só existem para a migração única abaixo.
+     */
+    private val tokenStore = GogTokenStore(appContext)
+
+    init {
+        migrateLegacyTokens()
+    }
+
     private val cookies = mutableMapOf<String, String>()
     
     var twoFactorCallback: TwoFactorCallback? = null
@@ -66,6 +76,7 @@ class GogAuthClient(context: Context) {
      * 登出
      */
     fun logout() {
+        tokenStore.clear()
         prefs.edit().clear().apply()
         cookies.clear()
     }
@@ -74,11 +85,12 @@ class GogAuthClient(context: Context) {
      * 获取访问令牌
      */
     fun getAccessToken(): String? {
-        val expiry = prefs.getLong(GogConstants.PREF_TOKEN_EXPIRY, 0)
-        if (System.currentTimeMillis() >= expiry - 60000) {
+        val tokens = tokenStore.load() ?: return null
+        if (System.currentTimeMillis() >= tokens.expiryMs - 60000) {
             if (!refreshToken()) return null
+            return tokenStore.load()?.accessToken
         }
-        return prefs.getString(GogConstants.PREF_ACCESS_TOKEN, null)
+        return tokens.accessToken
     }
 
     /**
@@ -94,7 +106,7 @@ class GogAuthClient(context: Context) {
      * 刷新令牌
      */
     fun refreshToken(): Boolean {
-        val refreshToken = prefs.getString(GogConstants.PREF_REFRESH_TOKEN, null) ?: return false
+        val refreshToken = tokenStore.load()?.refreshToken ?: return false
 
         return try {
             val postData = buildString {
@@ -414,10 +426,36 @@ class GogAuthClient(context: Context) {
         val expiresIn = json.getLong("expires_in")
         val expiry = System.currentTimeMillis() + (expiresIn * 1000)
 
+        tokenStore.save(GogTokenStore.Tokens(accessToken, refreshToken, expiry))
+    }
+
+    /**
+     * Migração única: tokens salvos sem criptografia no SharedPreferences
+     * antigo vão para o [GogTokenStore] e as chaves são removidas de lá.
+     */
+    private fun migrateLegacyTokens() {
+        if (tokenStore.load() != null) {
+            clearLegacyTokenPrefs()
+            return
+        }
+        val accessToken = prefs.getString(GogConstants.PREF_ACCESS_TOKEN, null) ?: return
+        val refreshToken = prefs.getString(GogConstants.PREF_REFRESH_TOKEN, null) ?: return
+        val expiry = prefs.getLong(GogConstants.PREF_TOKEN_EXPIRY, 0)
+        runCatching {
+            tokenStore.save(GogTokenStore.Tokens(accessToken, refreshToken, expiry))
+            AppLog.i(TAG, "GOG tokens migrados para o Keystore")
+        }.onFailure {
+            AppLog.w(TAG, "Falha ao migrar tokens GOG: ${it.message}")
+            return
+        }
+        clearLegacyTokenPrefs()
+    }
+
+    private fun clearLegacyTokenPrefs() {
         prefs.edit()
-            .putString(GogConstants.PREF_ACCESS_TOKEN, accessToken)
-            .putString(GogConstants.PREF_REFRESH_TOKEN, refreshToken)
-            .putLong(GogConstants.PREF_TOKEN_EXPIRY, expiry)
+            .remove(GogConstants.PREF_ACCESS_TOKEN)
+            .remove(GogConstants.PREF_REFRESH_TOKEN)
+            .remove(GogConstants.PREF_TOKEN_EXPIRY)
             .apply()
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 fun DownloadSourceHost(
     onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?) -> Unit,
     gogContent: @Composable (Modifier) -> Unit,
+    onOpenConnections: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var steam by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +63,10 @@ fun DownloadSourceHost(
             }
         }
         if (steam) {
-            SteamScreenWrapper(onNavigateToImport = onNavigateToImport)
+            SteamScreenWrapper(
+                onNavigateToImport = onNavigateToImport,
+                onOpenConnections = onOpenConnections
+            )
         } else {
             gogContent(Modifier)
         }

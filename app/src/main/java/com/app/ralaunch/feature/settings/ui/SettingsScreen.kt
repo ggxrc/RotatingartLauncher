@@ -48,6 +48,7 @@ enum class SettingsCategory(
     APPEARANCE(R.string.settings_appearance, Icons.Default.Palette, R.string.settings_category_appearance_desc),
     CONTROLS(R.string.settings_control, Icons.Default.TouchApp, R.string.settings_category_controls_desc),
     GAME(R.string.settings_game, Icons.Default.SportsEsports, R.string.settings_category_game_desc),
+    CONNECTIONS(R.string.settings_connections, Icons.Default.Link, R.string.settings_category_connections_desc),
     LAUNCHER(R.string.settings_launcher, Icons.Default.Rocket, R.string.settings_category_launcher_desc),
     DEVELOPER(R.string.settings_developer, Icons.Default.Code, R.string.settings_category_developer_desc),
     ABOUT(R.string.settings_about, Icons.Default.Info, R.string.settings_category_about_desc)

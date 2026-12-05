@@ -1,19 +1,36 @@
 package com.app.ralaunch.feature.steam.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.app.ralaunch.R
+import com.app.ralaunch.feature.steam.model.SteamLoginState
 import com.app.ralaunch.feature.steam.vm.SteamUiEffect
 import com.app.ralaunch.feature.steam.vm.SteamViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
+/**
+ * Downloads da Steam: sem conta conectada mostra o aviso com atalho para
+ * Configurações → Conexões. O login não acontece mais nesta tela.
+ */
 @Composable
 fun SteamScreenWrapper(
     onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?) -> Unit,
+    onOpenConnections: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -32,16 +49,26 @@ fun SteamScreenWrapper(
         }
     }
 
+    if (state.login is SteamLoginState.LoggedOut && !viewModel.hasSavedSession()) {
+        Column(
+            modifier = modifier.fillMaxSize().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(stringResource(R.string.steam_title), style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.connections_not_connected))
+            Button(onClick = onOpenConnections, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.connections_open))
+            }
+        }
+        return
+    }
+
     SteamScreen(
         state = state,
         onLogin = viewModel::login,
-        onLogout = viewModel::logout,
         onGuardCode = viewModel::submitGuardCode,
         onGuardCancel = viewModel::cancelGuard,
         onDownload = viewModel::download,
-        onSync = { game -> viewModel.syncCloud(game) },
-        onResolveConflict = viewModel::resolveConflict,
-        onDismissConflict = viewModel::dismissConflict,
         modifier = modifier
     )
 }

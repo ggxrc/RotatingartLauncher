@@ -71,6 +71,31 @@ class GogViewModel(
         loadUserInfoAndGames()
     }
 
+    /**
+     * Estado da conta para a aba Conexões: só o perfil, sem carregar a
+     * biblioteca de jogos e sem o toast de contagem.
+     */
+    fun loadConnectionState() {
+        if (!authClient.isLoggedIn()) return
+        _uiState.update { it.copy(gogUiState = it.gogUiState.copy(isLoggedIn = true)) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val userInfo = websiteApi.getUserInfo()
+                updateGogState {
+                    it.copy(
+                        isLoading = false,
+                        username = userInfo?.username ?: it.username,
+                        email = userInfo?.email ?: it.email,
+                        avatarUrl = userInfo?.avatarUrl ?: it.avatarUrl
+                    )
+                }
+            } catch (e: Exception) {
+                AppLog.e(TAG, "加载用户信息失败", e)
+                updateGogState { it.copy(isLoading = false) }
+            }
+        }
+    }
+
     fun onWebLogin(authCode: String) {
         updateGogState {
             it.copy(

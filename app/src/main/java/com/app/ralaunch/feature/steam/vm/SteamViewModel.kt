@@ -68,6 +68,12 @@ class SteamViewModel(
         viewModelScope.launch { session.resume() }
     }
 
+    /** True quando há uma sessão Steam salva ou ativa (o gate de Downloads usa). */
+    fun hasSavedSession(): Boolean = autoSync.hasSavedSession()
+
+    /** Estado de login observável (o gate de Downloads e Conexões usam). */
+    val loginState get() = autoSync.loginState
+
     fun login(username: String, password: String) {
         if (username.isBlank() || password.isEmpty()) return
         viewModelScope.launch { session.login(username, password) }
@@ -81,6 +87,10 @@ class SteamViewModel(
 
     fun logout() {
         downloader.cancel()
+        // Desconectar desliga o sync automático e a presença: a pendência
+        // pós-jogo não pode sincronizar sem conta, e a presença morre com o logOff.
+        autoSync.clearPending()
+        autoSync.clearPlaying()
         session.logout()
     }
 
