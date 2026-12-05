@@ -14,6 +14,7 @@ import com.app.ralaunch.feature.olympus.model.GameBananaSort
 import com.app.ralaunch.feature.olympus.model.InstalledMod
 import com.app.ralaunch.feature.olympus.model.OlympusTaskProgress
 import com.app.ralaunch.feature.olympus.service.EverestModsService
+import com.app.ralaunch.feature.olympus.service.ModDependencyGraph
 import com.app.ralaunch.feature.olympus.service.EverestVersionService
 import com.app.ralaunch.feature.olympus.service.OlympusApiClient
 import kotlinx.coroutines.CancellationException
@@ -29,6 +30,19 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 enum class OlympusTab { HOME, MODS, BROWSE, EVEREST }
+
+enum class CascadeKind { ENABLE, DISABLE, DELETE }
+
+/**
+ * A toggle/delete that also affects other mods through the dependency graph.
+ * Nothing is applied until the user confirms, like the official Olympus.
+ * [affected] lists the other mods that will change together with [mod].
+ */
+data class CascadeConfirmation(
+    val kind: CascadeKind,
+    val mod: InstalledMod,
+    val affected: List<InstalledMod>
+)
 
 data class OlympusUiState(
     val storageId: String = "",
@@ -59,6 +73,8 @@ data class OlympusUiState(
     val canLoadMore: Boolean = true,
     val browseError: String? = null,
     val selectedMod: GameBananaMod? = null,
+    // Pending dependency cascade confirmation (toggle / delete)
+    val pendingCascade: CascadeConfirmation? = null,
     // Blocking task (download / install / update)
     val task: OlympusTaskProgress? = null
 ) {
@@ -219,14 +235,70 @@ class OlympusViewModel(
         }
     }
 
+    /**
+     * Toggles a mod, cascading through the dependency graph with confirmation:
+     * disabling also disables enabled dependents; enabling also enables
+     * dependencies that are present in the list but disabled. Dependencies
+     * absent from the list never block (the game downloads them itself).
+     */
     fun setModEnabled(mod: InstalledMod, enabled: Boolean) {
+        val mods = _state.value.installedMods
+        val graph = ModDependencyGraph(mods)
+        val affected = if (enabled) {
+            val enabledNames = mods.filter { it.enabled }.flatMap { it.providedNames }.toSet()
+            graph.transitiveDependencies(mod.fileName)
+                .filter { dep ->
+                    !dep.enabled && dep.providedNames.any { it !in enabledNames }
+                }
+        } else {
+            graph.transitiveDependents(mod.fileName)
+        }.sortedBy { it.displayName.lowercase() }
+        if (affected.isEmpty()) {
+            applyEnabled(mod, enabled, emptyList())
+        } else {
+            _state.update {
+                it.copy(
+                    pendingCascade = CascadeConfirmation(
+                        kind = if (enabled) CascadeKind.ENABLE else CascadeKind.DISABLE,
+                        mod = mod,
+                        affected = affected
+                    )
+                )
+            }
+        }
+    }
+
+    /** Asks to delete a mod; enabled dependents are disabled together on confirm. */
+    fun requestDeleteMod(mod: InstalledMod) {
+        val graph = ModDependencyGraph(_state.value.installedMods)
+        val affected = graph.transitiveDependents(mod.fileName)
+            .sortedBy { it.displayName.lowercase() }
+        _state.update {
+            it.copy(pendingCascade = CascadeConfirmation(CascadeKind.DELETE, mod, affected))
+        }
+    }
+
+    fun cancelCascade() = _state.update { it.copy(pendingCascade = null) }
+
+    fun confirmCascade() {
+        val pending = _state.value.pendingCascade ?: return
+        _state.update { it.copy(pendingCascade = null) }
+        when (pending.kind) {
+            CascadeKind.ENABLE -> applyEnabled(pending.mod, true, pending.affected)
+            CascadeKind.DISABLE -> applyEnabled(pending.mod, false, pending.affected)
+            CascadeKind.DELETE -> deleteMod(pending.mod, pending.affected)
+        }
+    }
+
+    private fun applyEnabled(mod: InstalledMod, enabled: Boolean, affected: List<InstalledMod>) {
         val dir = modsDir ?: return
+        val changes = (listOf(mod) + affected).associate { it.fileName to enabled }
         viewModelScope.launch {
-            runCatching { modsService.setEnabled(dir, mod.fileName, enabled) }
+            runCatching { modsService.setEnabledBatch(dir, changes) }
                 .onFailure { toast(it.message ?: "") }
             _state.update { state ->
                 state.copy(installedMods = state.installedMods.map {
-                    if (it.fileName == mod.fileName) it.copy(enabled = enabled) else it
+                    if (it.fileName in changes) it.copy(enabled = enabled) else it
                 })
             }
         }
@@ -235,17 +307,26 @@ class OlympusViewModel(
     fun setAllModsEnabled(enabled: Boolean) {
         val dir = modsDir ?: return
         viewModelScope.launch {
-            _state.value.installedMods.filter { it.enabled != enabled }.forEach {
-                runCatching { modsService.setEnabled(dir, it.fileName, enabled) }
-            }
+            val changes = _state.value.installedMods
+                .filter { it.enabled != enabled }
+                .associate { it.fileName to enabled }
+            runCatching { modsService.setEnabledBatch(dir, changes) }
             refreshInstalled()
         }
     }
 
-    fun deleteMod(mod: InstalledMod) {
+    private fun deleteMod(mod: InstalledMod, dependentsToDisable: List<InstalledMod>) {
         val dir = modsDir ?: return
         viewModelScope.launch {
-            runCatching { modsService.deleteMod(dir, mod.fileName) }
+            runCatching {
+                if (dependentsToDisable.isNotEmpty()) {
+                    modsService.setEnabledBatch(
+                        dir,
+                        dependentsToDisable.associate { it.fileName to false }
+                    )
+                }
+                modsService.deleteMod(dir, mod.fileName)
+            }
                 .onSuccess { toast(appContext.getString(R.string.olympus_mod_deleted, mod.displayName)) }
                 .onFailure { toast(it.message ?: "") }
             refreshInstalled()

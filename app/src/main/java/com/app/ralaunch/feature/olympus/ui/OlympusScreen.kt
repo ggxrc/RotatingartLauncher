@@ -103,6 +103,8 @@ import com.app.ralaunch.feature.olympus.model.GameBananaMod
 import com.app.ralaunch.feature.olympus.model.GameBananaSort
 import com.app.ralaunch.feature.olympus.model.InstalledMod
 import com.app.ralaunch.feature.olympus.model.OlympusTaskProgress
+import com.app.ralaunch.feature.olympus.service.ModDependencyGraph
+import com.app.ralaunch.feature.olympus.vm.CascadeKind
 import com.app.ralaunch.feature.olympus.vm.OlympusEffect
 import com.app.ralaunch.feature.olympus.vm.OlympusTab
 import com.app.ralaunch.feature.olympus.vm.OlympusUiState
@@ -391,7 +393,7 @@ private fun StatCard(
 
 @Composable
 private fun InstalledModsTab(state: OlympusUiState, viewModel: OlympusViewModel) {
-    var pendingDelete by remember { mutableStateOf<InstalledMod?>(null) }
+    val graph = remember(state.installedMods) { ModDependencyGraph(state.installedMods) }
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier
@@ -439,26 +441,70 @@ private fun InstalledModsTab(state: OlympusUiState, viewModel: OlympusViewModel)
                 items(state.installedMods, key = { it.fileName }) { mod ->
                     InstalledModRow(
                         mod = mod,
+                        dependencyNames = graph.dependencyNames(mod).sorted(),
                         onToggle = { viewModel.setModEnabled(mod, it) },
                         onUpdate = { viewModel.updateMods(listOf(mod)) },
-                        onDelete = { pendingDelete = mod }
+                        onDelete = { viewModel.requestDeleteMod(mod) }
                     )
                 }
             }
         }
     }
-    pendingDelete?.let { mod ->
+    state.pendingCascade?.let { pending ->
+        val mod = pending.mod
+        val affectedNames = pending.affected.joinToString("\n") { "• ${it.displayName}" }
         AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.olympus_delete_title)) },
-            text = { Text(stringResource(R.string.olympus_delete_message, mod.displayName, mod.fileName)) },
+            onDismissRequest = viewModel::cancelCascade,
+            title = {
+                Text(
+                    stringResource(
+                        when (pending.kind) {
+                            CascadeKind.ENABLE -> R.string.olympus_cascade_enable_title
+                            CascadeKind.DISABLE -> R.string.olympus_cascade_disable_title
+                            CascadeKind.DELETE -> R.string.olympus_delete_title
+                        }
+                    )
+                )
+            },
+            text = {
+                Text(
+                    when (pending.kind) {
+                        CascadeKind.ENABLE -> stringResource(
+                            R.string.olympus_cascade_enable_message, mod.displayName
+                        ) + "\n\n" + affectedNames
+                        CascadeKind.DISABLE -> stringResource(
+                            R.string.olympus_cascade_disable_message, mod.displayName
+                        ) + "\n\n" + affectedNames
+                        CascadeKind.DELETE -> if (pending.affected.isEmpty()) {
+                            stringResource(R.string.olympus_delete_message, mod.displayName, mod.fileName)
+                        } else {
+                            stringResource(
+                                R.string.olympus_cascade_delete_message, mod.displayName, mod.fileName
+                            ) + "\n\n" + affectedNames
+                        }
+                    }
+                )
+            },
             confirmButton = {
-                TextButton(onClick = { viewModel.deleteMod(mod); pendingDelete = null }) {
-                    Text(stringResource(R.string.olympus_delete), color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = viewModel::confirmCascade) {
+                    Text(
+                        stringResource(
+                            when (pending.kind) {
+                                CascadeKind.ENABLE -> R.string.olympus_cascade_enable
+                                CascadeKind.DISABLE -> R.string.olympus_cascade_disable
+                                CascadeKind.DELETE -> R.string.olympus_delete
+                            }
+                        ),
+                        color = if (pending.kind == CascadeKind.DELETE) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = viewModel::cancelCascade) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -467,6 +513,7 @@ private fun InstalledModsTab(state: OlympusUiState, viewModel: OlympusViewModel)
 @Composable
 private fun InstalledModRow(
     mod: InstalledMod,
+    dependencyNames: List<String>,
     onToggle: (Boolean) -> Unit,
     onUpdate: () -> Unit,
     onDelete: () -> Unit
@@ -500,6 +547,18 @@ private fun InstalledModRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (dependencyNames.isNotEmpty()) {
+                    Text(
+                        stringResource(
+                            R.string.olympus_mod_depends_on,
+                            dependencyNames.joinToString()
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             mod.update?.let { update ->
                 FilledTonalButton(onClick = onUpdate) {

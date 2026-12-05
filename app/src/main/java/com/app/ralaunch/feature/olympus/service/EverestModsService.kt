@@ -96,15 +96,20 @@ class EverestModsService(private val api: OlympusApiClient) {
 
     // ==================== Enable / disable / delete ====================
 
-    suspend fun setEnabled(modsDir: File, fileName: String, enabled: Boolean) = withContext(Dispatchers.IO) {
+    suspend fun setEnabled(modsDir: File, fileName: String, enabled: Boolean) =
+        setEnabledBatch(modsDir, mapOf(fileName to enabled))
+
+    /** Applies enable/disable for several files with a single blacklist rewrite. */
+    suspend fun setEnabledBatch(modsDir: File, changes: Map<String, Boolean>) = withContext(Dispatchers.IO) {
+        if (changes.isEmpty()) return@withContext
         val mods = modsDir.apply { mkdirs() }
         val file = File(mods, BLACKLIST)
         val lines = if (file.isFile) file.readLines().toMutableList() else mutableListOf(
             "# This is the blacklist. Lines starting with # are ignored.",
             "# Mods listed here are not loaded by Everest (managed by Olympus in RA Launcher)."
         )
-        lines.removeAll { it.trim() == fileName }
-        if (!enabled) lines.add(fileName)
+        lines.removeAll { it.trim() in changes }
+        changes.forEach { (fileName, enabled) -> if (!enabled) lines.add(fileName) }
         file.writeText(lines.joinToString("\n", postfix = "\n"))
     }
 

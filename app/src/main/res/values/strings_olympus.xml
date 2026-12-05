@@ -33,6 +33,14 @@
     <string name="olympus_delete_title">Delete mod?</string>
     <string name="olympus_delete_message">%1$s (%2$s) will be removed from the Mods folder.</string>
     <string name="olympus_mod_deleted">%1$s deleted</string>
+    <string name="olympus_mod_depends_on">Depends on: %1$s</string>
+    <string name="olympus_cascade_enable_title">Enable dependencies too?</string>
+    <string name="olympus_cascade_enable_message">%1$s depends on mods that are currently disabled. They will be enabled together:</string>
+    <string name="olympus_cascade_disable_title">Disable dependents too?</string>
+    <string name="olympus_cascade_disable_message">Other enabled mods depend on %1$s. They will be disabled together:</string>
+    <string name="olympus_cascade_delete_message">%1$s (%2$s) will be removed from the Mods folder. These enabled mods depend on it and will be disabled:</string>
+    <string name="olympus_cascade_enable">Enable all</string>
+    <string name="olympus_cascade_disable">Disable all</string>
     <string name="olympus_mods_up_to_date">All mods are up to date</string>
     <string name="olympus_mods_updates_found">%1$d mod update(s) available</string>
     <string name="olympus_mods_updated">%1$d mod(s) updated</string>
