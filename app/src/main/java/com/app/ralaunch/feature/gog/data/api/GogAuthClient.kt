@@ -55,6 +55,14 @@ class GogAuthClient(context: Context) {
     fun isLoggedIn(): Boolean = getAccessToken() != null
 
     /**
+     * Checagem pura de sessão salva (só lê as preferências, sem rede): é o
+     * que a aba Conexões e o gate de Downloads usam para saber se há uma
+     * conta GOG conectada, sem disparar um refresh de token.
+     */
+    fun hasSavedTokens(): Boolean =
+        prefs.getString(GogConstants.PREF_REFRESH_TOKEN, null) != null
+
+    /**
      * 登出
      */
     fun logout() {

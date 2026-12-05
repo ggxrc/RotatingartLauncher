@@ -9,6 +9,8 @@ import com.app.ralaunch.core.platform.runtime.GameLauncher
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
 import com.app.ralaunch.feature.steam.model.SteamGame
+import com.app.ralaunch.feature.steam.model.SteamLoginState
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -39,6 +41,15 @@ class SteamAutoSyncCoordinator(
     private val pendingFile: File get() = File(appContext.filesDir, PENDING_FILE_NAME)
 
     fun hasSavedSession(): Boolean = session.hasSavedSession() || session.isLoggedIn
+
+    /**
+     * Estado de login observável fora das telas de Download — é o que a aba
+     * Conexões em Configurações e o gate de Downloads observam.
+     */
+    val loginState: StateFlow<SteamLoginState> get() = session.state
+
+    /** Retoma a sessão salva (fora da tela Steam) e diz se ficou logado. */
+    suspend fun ensureLoggedIn(): Boolean = ensureSession() != null
 
     /**
      * Sincroniza [game]. Retorna null quando não há sessão Steam salva

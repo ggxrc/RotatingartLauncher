@@ -24,6 +24,21 @@ sealed class SteamDownloadState {
     data class Failed(val message: String) : SteamDownloadState()
 }
 
+/** Resultado da checagem/atualização pré-lançamento de um jogo da Steam. */
+sealed class SteamUpdateResult {
+    /** O manifest instalado já é o mais recente; nada foi baixado. */
+    data object UpToDate : SteamUpdateResult()
+
+    /** O manifest mudou e os chunks alterados foram baixados. */
+    data object Updated : SteamUpdateResult()
+
+    /** Falha (rede, sessão, timeout): o lançamento segue mesmo assim (fail-open). */
+    data class Failed(val message: String) : SteamUpdateResult()
+
+    /** Não é uma instalação Steam (sem registro de manifest, sem o executável, …). */
+    data class Skipped(val reason: String) : SteamUpdateResult()
+}
+
 /** 云存档同步结果 */
 sealed class SteamCloudResult {
     data class Success(val downloaded: Int, val uploaded: Int) : SteamCloudResult()

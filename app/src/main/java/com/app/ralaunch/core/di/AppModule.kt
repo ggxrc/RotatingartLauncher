@@ -216,6 +216,8 @@ val appModule = module {
 
     single { SteamAutoSyncCoordinator(androidContext(), get(), get()) }
 
+    single { com.app.ralaunch.feature.steam.data.SteamGameUpdater(get(), get()) }
+
     // Olympus (Celeste/Everest mod manager)
     single { OlympusApiClient() }
 
