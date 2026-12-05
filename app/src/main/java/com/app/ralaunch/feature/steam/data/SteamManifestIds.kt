@@ -1,7 +1,6 @@
 package com.app.ralaunch.feature.steam.data
 
 import com.app.ralaunch.core.logging.AppLog
-import org.json.JSONObject
 import java.io.File
 
 /**
@@ -43,21 +42,22 @@ object SteamManifestIds {
     fun hasSteamManifestRecord(installDir: File): Boolean =
         readInstalledManifestIds(installDir).isNotEmpty()
 
-    /** Extrai `installedManifestIDs` de um JSON; vazio quando ausente/inválido. */
+    /**
+     * Extrai `installedManifestIDs` de um JSON; vazio quando ausente/inválido.
+     * Parse manual com regex (sem org.json): no unit test o `android.jar` é
+     * só stub e `JSONObject` estoura "Stub!", como nos testes da onda 1.
+     */
     fun parse(json: String?): Map<Int, Long> {
         if (json.isNullOrBlank()) return emptyMap()
-        return runCatching {
-            val ids = JSONObject(json).optJSONObject(KEY_IDS) ?: return emptyMap()
-            val out = mutableMapOf<Int, Long>()
-            val keys = ids.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val depotId = key.toIntOrNull() ?: continue
-                val manifestId = runCatching { ids.getLong(key) }.getOrNull() ?: continue
-                out[depotId] = manifestId
-            }
-            out
-        }.getOrDefault(emptyMap())
+        val section = Regex("\"$KEY_IDS\"\\s*:\\s*\\{([^}]*)}").find(json)
+            ?.groupValues?.getOrNull(1) ?: return emptyMap()
+        val out = mutableMapOf<Int, Long>()
+        Regex("\"(\\d+)\"\\s*:\\s*(\\d+)").findAll(section).forEach { match ->
+            val depotId = match.groupValues[1].toIntOrNull() ?: return@forEach
+            val manifestId = match.groupValues[2].toLongOrNull() ?: return@forEach
+            out[depotId] = manifestId
+        }
+        return out
     }
 
     /** True quando algum manifest instalado mudou entre as duas leituras. */
