@@ -77,8 +77,6 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         private const val TAG = "GameActivitySdl2"
         private const val CONTROL_EDITOR_REQUEST_CODE = 2001
         private const val GAME_STACK_SIZE_BYTES = 8L * 1024 * 1024
-        private const val EVEREST_OVERLAY_STALL_MS = 180_000L
-        private const val EVEREST_OVERLAY_MAX_MS = 900_000L
 
         const val EXTRA_GAME_STORAGE_ID = "GAME_STORAGE_ID"
         const val EXTRA_GAME_EXE_PATH = "GAME_EXE_PATH"
@@ -340,7 +338,9 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
      * mods (Celeste only). Exact progress comes from the status file
      * EverestPatch writes in the game directory; without it, the last
      * Everest log line is shown as a fallback. The overlay always removes
-     * itself: on completion, after a long stall, or at an absolute cap.
+     * itself in layers (EverestOverlayPolicy): patch completion signal,
+     * log evidence, a short stall after progress stops, a bounded wait
+     * when no progress ever arrives, or an absolute cap.
      */
     private fun initializeEverestLoadingOverlay() {
         val gameDirPath = intent.getStringExtra(EXTRA_EVEREST_GAME_DIR) ?: return
@@ -372,12 +372,23 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
             val startedAt = System.currentTimeMillis()
             var lastChangeAt = startedAt
             var lastSeen: EverestLoadingStatus? = null
+            // Only log bytes appended after mount count as evidence; the
+            // previous session's log tail must not dismiss the overlay.
+            var logOffset = withContext(Dispatchers.IO) {
+                runCatching { File(gameDir, "log.txt").length() }.getOrDefault(0L)
+            }
+            var logLoaded = false
             while (isActive) {
-                val (status, fallback) = withContext(Dispatchers.IO) {
+                val (status, fallback, appendedLog) = withContext(Dispatchers.IO) {
                     val parsed = runCatching {
                         if (statusFile.isFile) EverestLoadingStatus.parse(statusFile.readText()) else null
                     }.getOrNull()
-                    parsed to if (parsed == null) lastEverestLogLine(gameDir) else null
+                    val appended = readAppendedEverestLog(gameDir, logOffset)
+                    Triple(parsed, if (parsed == null) lastEverestLogLine(gameDir) else null, appended)
+                }
+                logOffset = appendedLog.second
+                if (!logLoaded && EverestLoadingStatus.logIndicatesLoaded(appendedLog.first)) {
+                    logLoaded = true
                 }
                 if (status != lastSeen) {
                     lastSeen = status
@@ -386,13 +397,12 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
                 everestLoadingStatus = status
                 everestFallbackLine = fallback
                 val now = System.currentTimeMillis()
-                when {
-                    status?.isComplete == true -> {
-                        delay(1_200)
-                        break
-                    }
-                    now - lastChangeAt > EVEREST_OVERLAY_STALL_MS -> break
-                    now - startedAt > EVEREST_OVERLAY_MAX_MS -> break
+                if (EverestOverlayPolicy.shouldDismiss(
+                        status, logLoaded, startedAt, lastChangeAt, now
+                    )
+                ) {
+                    if (status?.done == true || logLoaded) delay(800)
+                    break
                 }
                 delay(250)
             }
@@ -407,6 +417,26 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         everestOverlayView = null
         AppLog.i(TAG, "Everest loading overlay removed")
     }
+
+    /**
+     * Log text appended since [offset] plus the new offset. A shrinking
+     * file (Everest truncating log.txt on boot) restarts from zero.
+     */
+    private fun readAppendedEverestLog(gameDir: File, offset: Long): Pair<String, Long> =
+        runCatching {
+            val log = File(gameDir, "log.txt")
+            if (!log.isFile) return "" to 0L
+            val length = log.length()
+            val start = if (length < offset) 0L else offset
+            if (length == start) return "" to length
+            val cappedStart = maxOf(start, length - 65_536)
+            RandomAccessFile(log, "r").use { raf ->
+                raf.seek(cappedStart)
+                val bytes = ByteArray((length - cappedStart).toInt())
+                raf.readFully(bytes)
+                String(bytes, Charsets.UTF_8) to length
+            }
+        }.getOrDefault("" to offset)
 
     /** Last meaningful line of Everest's log.txt, used only without patch progress. */
     private fun lastEverestLogLine(gameDir: File): String? = runCatching {

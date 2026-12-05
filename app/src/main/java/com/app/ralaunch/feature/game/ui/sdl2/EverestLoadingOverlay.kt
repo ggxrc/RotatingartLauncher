@@ -59,6 +59,58 @@ data class EverestLoadingStatus(
                 done = Regex("\"done\"\\s*:\\s*true").containsMatchIn(text)
             )
         }
+
+        /**
+         * Heuristic completion evidence from log.txt text appended since
+         * the overlay mounted (never the previous session's tail). This is
+         * only one dismissal layer; the patch done signal and the stall
+         * timeout do not depend on these phrases existing.
+         */
+        fun logIndicatesLoaded(appendedLogText: String): Boolean {
+            val text = appendedLogText.lowercase()
+            return LOG_LOADED_MARKERS.any { it in text }
+        }
+
+        private val LOG_LOADED_MARKERS = listOf(
+            "mods loaded",
+            "finished loading",
+            "loading finished",
+            "loading complete",
+            "loading completed",
+            "boot complete",
+            "everest booted"
+        )
+    }
+}
+
+/**
+ * Layered dismissal policy for the Everest loading overlay. The overlay
+ * must never trap the game: it goes away on the patch completion signal,
+ * on log evidence, after a short stall once progress was seen, after a
+ * longer wait when no progress ever arrived, or at an absolute cap —
+ * whichever comes first. current >= total alone is not trusted, because
+ * the discovered total can count mods that never load.
+ */
+object EverestOverlayPolicy {
+    const val STALL_AFTER_PROGRESS_MS = 30_000L
+    const val NO_PROGRESS_MS = 60_000L
+    const val MAX_MS = 600_000L
+
+    fun shouldDismiss(
+        status: EverestLoadingStatus?,
+        logLoaded: Boolean,
+        startedAtMs: Long,
+        lastProgressChangeAtMs: Long,
+        nowMs: Long
+    ): Boolean {
+        if (status?.done == true || logLoaded) return true
+        if (nowMs - startedAtMs > MAX_MS) return true
+        val sawProgress = (status?.current ?: 0) > 0
+        return if (sawProgress) {
+            nowMs - lastProgressChangeAtMs > STALL_AFTER_PROGRESS_MS
+        } else {
+            nowMs - startedAtMs > NO_PROGRESS_MS
+        }
     }
 }
 

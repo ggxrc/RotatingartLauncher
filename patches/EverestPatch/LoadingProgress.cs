@@ -27,6 +27,7 @@ public static class LoadingProgress
     private static int _total;
     private static Assembly? _celesteAssembly;
     private static bool _applied;
+    private static volatile bool _done;
 
     public static void Apply(Assembly celesteAssembly, Harmony harmony)
     {
@@ -64,11 +65,21 @@ public static class LoadingProgress
         if (loadModMethods.Count == 0)
             Console.WriteLine("[EverestPatch] No Everest Loader.LoadMod found; overlay falls back to log tail.");
 
-        // Completion signal when Everest exposes a load-all entry point.
+        // Completion signal from Everest's real entry points: mod loading
+        // runs inside Loader.LoadAuto(), which Everest.Boot() calls during
+        // startup (visible in Everest stack traces:
+        // Everest.Boot -> Loader.LoadAuto -> Loader.LoadMod). A postfix on
+        // either therefore means loading finished, unlike the earlier
+        // guessed LoadMods/LoadAll names, which do not exist and never
+        // fired, leaving the overlay up after the game had opened.
         foreach (var method in types
                      .SelectMany(t => SafeGetMethods(t))
-                     .Where(m => (m.Name == "LoadMods" || m.Name == "LoadAllMods" || m.Name == "LoadAll")
-                                 && m.DeclaringType?.Name.Contains("Loader") == true))
+                     .Where(m => (m.Name == "LoadAuto"
+                                  && m.DeclaringType?.Name.Contains("Loader") == true)
+                                 || (m.Name == "Boot"
+                                     && m.DeclaringType?.Name == "Everest")
+                                 || ((m.Name == "LoadMods" || m.Name == "LoadAllMods" || m.Name == "LoadAll")
+                                     && m.DeclaringType?.Name.Contains("Loader") == true)))
         {
             try
             {
@@ -85,12 +96,21 @@ public static class LoadingProgress
 
     public static void OnModLoaded(object[] __args)
     {
+        // Once loading completed, later LoadMod calls (hot reload, delayed
+        // mods) must not flip the status back to not-done.
+        if (_done) return;
         try
         {
             var current = Interlocked.Increment(ref _current);
             if (_total < current) _total = Math.Max(_total, DiscoverTotal());
             var modName = ReadModName(__args?.FirstOrDefault());
-            WriteStatus(modName, done: _total > 0 && current >= _total);
+            // Never conclude from current >= total here: the discovered
+            // total can count mods that will not load (blacklisted or
+            // delayed), so it may never be reached, and it can also be
+            // undersized. Completion comes from LoadAuto/Boot above; the
+            // overlay additionally dismisses itself on log evidence and
+            // a short stall.
+            WriteStatus(modName, done: false);
         }
         catch (Exception ex)
         {
@@ -102,6 +122,7 @@ public static class LoadingProgress
     {
         try
         {
+            _done = true;
             if (_total < _current) _total = _current;
             WriteStatus("", done: true);
         }

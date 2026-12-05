@@ -1,6 +1,7 @@
 package com.app.ralaunch.feature.game
 
 import com.app.ralaunch.feature.game.ui.sdl2.EverestLoadingStatus
+import com.app.ralaunch.feature.game.ui.sdl2.EverestOverlayPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -41,6 +42,57 @@ class EverestLoadingStatusTest {
         )
         assertNull(status?.fraction)
         assertFalse(status!!.isComplete)
+    }
+
+    @Test
+    fun `log completion markers are detected case-insensitively`() {
+        assertTrue(EverestLoadingStatus.logIndicatesLoaded("[Info] Mods loaded in 42s"))
+        assertTrue(EverestLoadingStatus.logIndicatesLoaded("Finished loading"))
+        assertFalse(EverestLoadingStatus.logIndicatesLoaded("Loading mod CommunalHelper"))
+        assertFalse(EverestLoadingStatus.logIndicatesLoaded(""))
+    }
+
+    @Test
+    fun `overlay dismisses on done signal and on log evidence`() {
+        val loading = EverestLoadingStatus(10, 200, "A", done = false)
+        assertTrue(
+            EverestOverlayPolicy.shouldDismiss(
+                loading.copy(done = true), false, 0, 0, 1_000
+            )
+        )
+        assertTrue(EverestOverlayPolicy.shouldDismiss(loading, true, 0, 0, 1_000))
+        assertFalse(EverestOverlayPolicy.shouldDismiss(loading, false, 0, 0, 1_000))
+    }
+
+    @Test
+    fun `unreached total does not trap the overlay after a short stall`() {
+        // Total counts mods that never load: current stalls below total
+        // once the game is actually open.
+        val stalled = EverestLoadingStatus(80, 200, "A", done = false)
+        assertFalse(
+            EverestOverlayPolicy.shouldDismiss(stalled, false, 0, 100_000, 129_000)
+        )
+        assertTrue(
+            EverestOverlayPolicy.shouldDismiss(stalled, false, 0, 100_000, 131_000)
+        )
+    }
+
+    @Test
+    fun `no progress at all dismisses after the bounded wait`() {
+        assertFalse(EverestOverlayPolicy.shouldDismiss(null, false, 0, 0, 59_000))
+        assertTrue(EverestOverlayPolicy.shouldDismiss(null, false, 0, 0, 61_000))
+        val zero = EverestLoadingStatus(0, 0, "", done = false)
+        assertTrue(EverestOverlayPolicy.shouldDismiss(zero, false, 0, 0, 61_000))
+    }
+
+    @Test
+    fun `absolute cap dismisses even while progress keeps changing`() {
+        val loading = EverestLoadingStatus(10, 200, "A", done = false)
+        assertTrue(
+            EverestOverlayPolicy.shouldDismiss(
+                loading, false, 0, EverestOverlayPolicy.MAX_MS, EverestOverlayPolicy.MAX_MS + 1
+            )
+        )
     }
 
     @Test
