@@ -64,5 +64,16 @@ object SteamManifestIds {
     fun manifestsChanged(before: Map<Int, Long>, after: Map<Int, Long>): Boolean =
         before != after
 
+    /**
+     * Assinatura barata de um arquivo (tamanho + mtime): diz se o
+     * DepotDownloader o reescreveu durante o update. Arquivos cujo manifest
+     * não mudou não são reescritos, então a assinatura não muda.
+     */
+    fun fileSignature(file: File): Pair<Long, Long>? =
+        if (file.isFile) file.length() to file.lastModified() else null
+
+    fun signaturesChanged(before: Pair<Long, Long>?, after: Pair<Long, Long>?): Boolean =
+        before != after
+
     private const val TAG = "SteamManifestIds"
 }

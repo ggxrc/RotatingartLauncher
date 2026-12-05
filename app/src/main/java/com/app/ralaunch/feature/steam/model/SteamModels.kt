@@ -29,8 +29,13 @@ sealed class SteamUpdateResult {
     /** O manifest instalado já é o mais recente; nada foi baixado. */
     data object UpToDate : SteamUpdateResult()
 
-    /** O manifest mudou e os chunks alterados foram baixados. */
-    data object Updated : SteamUpdateResult()
+    /**
+     * O manifest mudou e os chunks alterados foram baixados.
+     * [exeChanged] diz se o executável do jogo foi reescrito: quando o
+     * Everest tinha aplicado o patch no `Celeste.exe`, o update o reverte
+     * para o original e o Everest precisa ser reinstalado.
+     */
+    data class Updated(val exeChanged: Boolean = false) : SteamUpdateResult()
 
     /** Falha (rede, sessão, timeout): o lançamento segue mesmo assim (fail-open). */
     data class Failed(val message: String) : SteamUpdateResult()

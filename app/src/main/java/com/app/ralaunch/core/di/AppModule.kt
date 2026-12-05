@@ -263,7 +263,8 @@ val appModule = module {
             settingsRepository = get(),
             announcementRepositoryService = get(),
             launcherUpdateChecker = get(),
-            steamAutoSync = get()
+            steamAutoSync = get(),
+            steamGameUpdater = get()
         )
     }
 

@@ -45,6 +45,34 @@ class SteamManifestIdsTest {
     }
 
     @Test
+    fun `file signature detects rewrites`() {
+        val dir = Files.createTempDirectory("steam-signature-test").toFile()
+        try {
+            val file = File(dir, "Celeste.exe")
+            assertEquals(null, SteamManifestIds.fileSignature(file))
+            file.writeText("v1")
+            val before = SteamManifestIds.fileSignature(file)
+            assertFalse(SteamManifestIds.signaturesChanged(before, before))
+            // Mesmo conteúdo, mtime novo: o downloader não reescreveria, mas a
+            // assinatura muda — o teste só garante que a comparação funciona.
+            file.setLastModified(System.currentTimeMillis() + 60_000)
+            assertTrue(
+                SteamManifestIds.signaturesChanged(
+                    before, SteamManifestIds.fileSignature(file)
+                )
+            )
+            file.writeText("v2-longer")
+            assertTrue(
+                SteamManifestIds.signaturesChanged(
+                    before, SteamManifestIds.fileSignature(file)
+                )
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `reads manifest ids from install dir config file`() {
         val dir = Files.createTempDirectory("steam-manifest-test").toFile()
         try {

@@ -887,6 +887,27 @@ class MainActivityCompose : BaseActivity() {
                 )
             }
 
+            if (state.isSteamUpdating) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text(stringResource(R.string.steam_title)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(
+                                if (state.steamUpdateStatus.isNotBlank()) state.steamUpdateStatus
+                                else stringResource(R.string.steam_cloud_syncing)
+                            )
+                            LinearProgressIndicator(
+                                progress = { state.steamUpdatePercent },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Text(stringResource(R.string.steam_downloading, (state.steamUpdatePercent * 100).toInt()))
+                        }
+                    },
+                    confirmButton = {}
+                )
+            }
+
             state.steamSyncConflictGameName?.let {
                 val newer = stringResource(
                     if (state.steamSyncConflictLocalNewer == true) {

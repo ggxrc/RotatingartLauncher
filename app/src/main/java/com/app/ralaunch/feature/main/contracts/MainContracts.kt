@@ -18,6 +18,12 @@ data class MainUiState(
     val availableUpdate: AppUpdateUiModel? = null,
     /** Sync automático da Steam em andamento antes do lançamento. */
     val isSteamSyncing: Boolean = false,
+    /** Atualização da Steam em andamento antes do lançamento. */
+    val isSteamUpdating: Boolean = false,
+    /** Último status da atualização (texto do DepotDownloader). */
+    val steamUpdateStatus: String = "",
+    /** Progresso da atualização (0..1). */
+    val steamUpdatePercent: Float = 0f,
     /** Jogo aguardando resolução de conflito de saves da Steam. */
     val steamSyncConflictGameName: String? = null,
     val steamSyncConflictLocalNewer: Boolean? = null

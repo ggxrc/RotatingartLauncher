@@ -28,9 +28,12 @@ import com.app.ralaunch.feature.main.contracts.MainUiState
 import com.app.ralaunch.feature.main.update.LauncherUpdateChecker
 import com.app.ralaunch.feature.main.update.LauncherUpdateInfo
 import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
+import com.app.ralaunch.feature.steam.data.SteamGameUpdater
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
 import com.app.ralaunch.feature.steam.model.SteamGame
+import com.app.ralaunch.feature.steam.model.SteamUpdateResult
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +53,8 @@ class MainViewModel(
     private val settingsRepository: ISettingsRepositoryServiceV2,
     private val announcementRepositoryService: AnnouncementRepositoryService,
     private val launcherUpdateChecker: LauncherUpdateChecker,
-    private val steamAutoSync: SteamAutoSyncCoordinator
+    private val steamAutoSync: SteamAutoSyncCoordinator,
+    private val steamGameUpdater: SteamGameUpdater
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -367,9 +371,48 @@ class MainViewModel(
             doLaunchGame(game, steamGame)
             return
         }
-        // Sync automático pré-jogo, fail-open: falha/timeout lança mesmo assim;
-        // conflito espera a escolha do usuário no diálogo.
         viewModelScope.launch {
+            // 1. Update da Steam antes de abrir (como a Steam oficial), fail-open:
+            // falha/timeout lança mesmo assim. Só roda em instalações via Steam.
+            val installDir = game.storageRootPathFull?.let(::File)
+            if (installDir != null) {
+                _uiState.update { it.copy(isSteamUpdating = true, steamUpdateStatus = "", steamUpdatePercent = 0f) }
+                when (val result = steamGameUpdater.checkAndUpdate(steamGame, installDir) { status, percent ->
+                    _uiState.update {
+                        it.copy(steamUpdateStatus = status, steamUpdatePercent = percent)
+                    }
+                }) {
+                    is SteamUpdateResult.Updated -> {
+                        emitEffect(
+                            MainUiEffect.ShowToast(
+                                appContext.getString(R.string.steam_updated, steamGame.displayName)
+                            )
+                        )
+                        // O update reescreve o Celeste.exe original e reverte o patch do
+                        // MiniInstaller: o Everest precisa ser reinstalado para os mods
+                        // voltarem. O jogo abre mesmo assim (vanilla).
+                        if (result.exeChanged && game.gameId == "Everest") {
+                            emitEffect(
+                                MainUiEffect.ShowToast(
+                                    appContext.getString(
+                                        R.string.steam_everest_reinstall_needed,
+                                        steamGame.displayName
+                                    )
+                                )
+                            )
+                        }
+                    }
+                    is SteamUpdateResult.Failed -> emitEffect(
+                        MainUiEffect.ShowToast(
+                            appContext.getString(R.string.steam_update_failed, result.message)
+                        )
+                    )
+                    else -> Unit
+                }
+                _uiState.update { it.copy(isSteamUpdating = false) }
+            }
+            // 2. Sync automático pré-jogo, fail-open: falha/timeout lança mesmo assim;
+            // conflito espera a escolha do usuário no diálogo.
             _uiState.update { it.copy(isSteamSyncing = true) }
             val result = steamAutoSync.syncNow(steamGame)
             _uiState.update { it.copy(isSteamSyncing = false) }

@@ -100,6 +100,7 @@ class SteamGameDownloader(private val session: SteamSession) {
             }
 
             val before = SteamManifestIds.readInstalledManifestIds(installDir)
+            val exeBefore = SteamManifestIds.fileSignature(File(installDir, game.launchFile))
             _state.value = SteamDownloadState.Running("Checking for updates", 0f)
             onProgress("Checking for updates", 0f)
             runDepotDownload(client, game, installDir, branch, onProgress)
@@ -109,8 +110,12 @@ class SteamGameDownloader(private val session: SteamSession) {
             }
             _state.value = SteamDownloadState.Idle
             val after = SteamManifestIds.readInstalledManifestIds(installDir)
-            if (SteamManifestIds.manifestsChanged(before, after)) SteamUpdateResult.Updated
-            else SteamUpdateResult.UpToDate
+            if (SteamManifestIds.manifestsChanged(before, after)) {
+                val exeAfter = SteamManifestIds.fileSignature(File(installDir, game.launchFile))
+                SteamUpdateResult.Updated(
+                    exeChanged = SteamManifestIds.signaturesChanged(exeBefore, exeAfter)
+                )
+            } else SteamUpdateResult.UpToDate
         }
     }
 
