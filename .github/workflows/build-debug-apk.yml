@@ -41,7 +41,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run Olympus dependency graph tests
-        run: ./gradlew testDebugUnitTest --tests "com.app.ralaunch.feature.olympus.ModDependencyGraphTest"
+        run: ./gradlew testDebugUnitTest --tests "com.app.ralaunch.feature.olympus.ModDependencyGraphTest" --tests "com.app.ralaunch.feature.game.EverestLoadingStatusTest"
 
       - name: Build debug APK
         run: ./gradlew assembleDebug

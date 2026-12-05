@@ -79,4 +79,6 @@
     <string name="olympus_step_monomod">Preparing MonoMod…</string>
     <string name="olympus_step_miniinstaller">Patching Celeste with MiniInstaller…</string>
     <string name="olympus_error_network">Could not load data: %1$s</string>
+    <string name="olympus_loading_mods">Loading mods…</string>
+    <string name="olympus_loading_progress">%1$d/%2$d · %3$s</string>
 </resources>

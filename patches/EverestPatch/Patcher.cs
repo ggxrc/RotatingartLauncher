@@ -111,6 +111,7 @@ public static class Patcher
     {
         CelesteModBOOTSetupNativeLibPathsHarmonyPatch(assembly);
         CelesteAudioInitHarmonyPatch(assembly);
+        LoadingProgress.Apply(assembly, _harmony!);
     }
 
     /// <summary>

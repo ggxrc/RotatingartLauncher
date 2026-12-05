@@ -67,7 +67,19 @@ class GameLaunchManager(private val context: Context) {
             return true
         }
 
-        GameActivitySdl2.launch(context = context, gameStorageId = game.id)
+        // Everest (Celeste) gets the native mod-loading overlay; other games do not.
+        val storageRoot = game.storageRootPathFull?.let(::File)
+        val everestGameDir = storageRoot?.takeIf { root ->
+            File(root, "EverestXDGFlag").exists() ||
+                File(root, "Celeste.Mod.mm.dll").exists() ||
+                (gameFile.name.equals("Celeste.dll", ignoreCase = true) &&
+                    File(root, "Mods").isDirectory)
+        }?.absolutePath
+        GameActivitySdl2.launch(
+            context = context,
+            gameStorageId = game.id,
+            everestGameDir = everestGameDir
+        )
         return true
     }
 }

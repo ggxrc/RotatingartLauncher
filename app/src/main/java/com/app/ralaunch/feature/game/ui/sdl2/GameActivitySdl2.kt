@@ -43,8 +43,22 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.app.ralaunch.core.theme.RaLaunchTheme
 import com.app.ralaunch.core.ui.ComposeViewTreeOwner
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.libsdl.app2.SDLActivity
+import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * SDL2 游戏运行界面（Android 视频后端）
@@ -63,6 +77,8 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         private const val TAG = "GameActivitySdl2"
         private const val CONTROL_EDITOR_REQUEST_CODE = 2001
         private const val GAME_STACK_SIZE_BYTES = 8L * 1024 * 1024
+        private const val EVEREST_OVERLAY_STALL_MS = 180_000L
+        private const val EVEREST_OVERLAY_MAX_MS = 900_000L
 
         const val EXTRA_GAME_STORAGE_ID = "GAME_STORAGE_ID"
         const val EXTRA_GAME_EXE_PATH = "GAME_EXE_PATH"
@@ -70,6 +86,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         const val EXTRA_GAME_ID = "GAME_ID"
         const val EXTRA_GAME_RENDERER_OVERRIDE = "GAME_RENDERER_OVERRIDE"
         const val EXTRA_GAME_ENV_VARS = "GAME_ENV_VARS"
+        const val EXTRA_EVEREST_GAME_DIR = "EVEREST_GAME_DIR"
 
         @Volatile
         var instance: GameActivitySdl2? = null
@@ -103,8 +120,9 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         }
 
         @JvmStatic
-        fun launch(context: Context, gameStorageId: String) {
+        fun launch(context: Context, gameStorageId: String, everestGameDir: String? = null) {
             val intent = createLaunchIntent(context, gameStorageId).apply {
+                everestGameDir?.let { putExtra(EXTRA_EVEREST_GAME_DIR, it) }
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(intent)
@@ -148,6 +166,12 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
 
     // RAL 悬浮菜单（悬浮球）与虚拟按键
     private val virtualControlsManager = GameVirtualControlsManager()
+
+    // Everest mod-loading overlay (Celeste only, see EXTRA_EVEREST_GAME_DIR)
+    private var everestOverlayView: ComposeView? = null
+    private var everestOverlayJob: Job? = null
+    private var everestLoadingStatus by mutableStateOf<EverestLoadingStatus?>(null)
+    private var everestFallbackLine by mutableStateOf<String?>(null)
 
     private var fullscreenManager: GameFullscreenManager? = null
     private val refreshRateService: RefreshRateService by inject()
@@ -231,6 +255,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
 
         initializeFullscreenManager()
         initializeVirtualControls()
+        initializeEverestLoadingOverlay()
         touchDiagnostics.startSession(this, "sdl2")
         requestHighRefreshRate("onCreate")
 
@@ -309,6 +334,96 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         AppLog.i(TAG, "虚拟按键与悬浮菜单已挂载")
     }
 
+
+    /**
+     * Native loading screen over the black SDL surface while Everest loads
+     * mods (Celeste only). Exact progress comes from the status file
+     * EverestPatch writes in the game directory; without it, the last
+     * Everest log line is shown as a fallback. The overlay always removes
+     * itself: on completion, after a long stall, or at an absolute cap.
+     */
+    private fun initializeEverestLoadingOverlay() {
+        val gameDirPath = intent.getStringExtra(EXTRA_EVEREST_GAME_DIR) ?: return
+        val layout = mLayout ?: return
+        val gameDir = File(gameDirPath)
+        val statusFile = File(gameDir, EverestLoadingStatus.STATUS_FILE_NAME)
+        runCatching { statusFile.delete() }
+
+        val overlay = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@GameActivitySdl2)
+            setViewTreeSavedStateRegistryOwner(this@GameActivitySdl2)
+            setContent {
+                RaLaunchTheme {
+                    EverestLoadingOverlay(everestLoadingStatus, everestFallbackLine)
+                }
+            }
+        }
+        everestOverlayView = overlay
+        layout.addView(
+            overlay,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        AppLog.i(TAG, "Everest loading overlay mounted for $gameDirPath")
+
+        everestOverlayJob = CoroutineScope(Dispatchers.Main).launch {
+            val startedAt = System.currentTimeMillis()
+            var lastChangeAt = startedAt
+            var lastSeen: EverestLoadingStatus? = null
+            while (isActive) {
+                val (status, fallback) = withContext(Dispatchers.IO) {
+                    val parsed = runCatching {
+                        if (statusFile.isFile) EverestLoadingStatus.parse(statusFile.readText()) else null
+                    }.getOrNull()
+                    parsed to if (parsed == null) lastEverestLogLine(gameDir) else null
+                }
+                if (status != lastSeen) {
+                    lastSeen = status
+                    lastChangeAt = System.currentTimeMillis()
+                }
+                everestLoadingStatus = status
+                everestFallbackLine = fallback
+                val now = System.currentTimeMillis()
+                when {
+                    status?.isComplete == true -> {
+                        delay(1_200)
+                        break
+                    }
+                    now - lastChangeAt > EVEREST_OVERLAY_STALL_MS -> break
+                    now - startedAt > EVEREST_OVERLAY_MAX_MS -> break
+                }
+                delay(250)
+            }
+            removeEverestLoadingOverlay()
+        }
+    }
+
+    private fun removeEverestLoadingOverlay() {
+        everestOverlayView?.let { view ->
+            (view.parent as? android.view.ViewGroup)?.removeView(view)
+        }
+        everestOverlayView = null
+        AppLog.i(TAG, "Everest loading overlay removed")
+    }
+
+    /** Last meaningful line of Everest's log.txt, used only without patch progress. */
+    private fun lastEverestLogLine(gameDir: File): String? = runCatching {
+        val log = File(gameDir, "log.txt")
+        if (!log.isFile) return null
+        RandomAccessFile(log, "r").use { raf ->
+            val start = (raf.length() - 16_384).coerceAtLeast(0)
+            raf.seek(start)
+            val bytes = ByteArray((raf.length() - start).toInt())
+            raf.readFully(bytes)
+            String(bytes, Charsets.UTF_8).lineSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .lastOrNull()
+                ?.take(160)
+        }
+    }.getOrNull()
 
     /** 返回键：切换悬浮球可见性，不退出游戏 */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -392,6 +507,7 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         AppLog.d(TAG, "GameActivitySdl2.onDestroy()")
         gameExitMonitor.markSessionFinished()
         composeOwner.onDestroy()
+        everestOverlayJob?.cancel()
         virtualControlsManager.stop()
         touchDiagnostics.stop()
         instance = null
