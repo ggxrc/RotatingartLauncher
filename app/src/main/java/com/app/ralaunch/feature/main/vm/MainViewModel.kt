@@ -27,6 +27,10 @@ import com.app.ralaunch.feature.main.contracts.MainUiEvent
 import com.app.ralaunch.feature.main.contracts.MainUiState
 import com.app.ralaunch.feature.main.update.LauncherUpdateChecker
 import com.app.ralaunch.feature.main.update.LauncherUpdateInfo
+import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
+import com.app.ralaunch.feature.steam.model.SteamCloudDirection
+import com.app.ralaunch.feature.steam.model.SteamCloudResult
+import com.app.ralaunch.feature.steam.model.SteamGame
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +49,8 @@ class MainViewModel(
     private val gameLaunchManager: GameLaunchManager,
     private val settingsRepository: ISettingsRepositoryServiceV2,
     private val announcementRepositoryService: AnnouncementRepositoryService,
-    private val launcherUpdateChecker: LauncherUpdateChecker
+    private val launcherUpdateChecker: LauncherUpdateChecker,
+    private val steamAutoSync: SteamAutoSyncCoordinator
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -55,12 +60,15 @@ class MainViewModel(
     val effects: SharedFlow<MainUiEffect> = _effects.asSharedFlow()
 
     private val gameItemsMap = mutableMapOf<String, GameItem>()
+    private var pendingLaunchGame: GameItem? = null
+    private var lastPostGameSyncAttemptAt = 0L
     private var isUpdateCheckInProgress = false
     private var lastUpdateCheckAt: Long = 0L
     private var latestAnnouncementId: String? = null
 
     companion object {
         private const val UPDATE_CHECK_INTERVAL_MS = 60_000L
+        private const val POST_GAME_SYNC_THROTTLE_MS = 60_000L
     }
 
     init {
@@ -81,6 +89,11 @@ class MainViewModel(
             is MainUiEvent.GameEdited -> updateGame(event.game)
             is MainUiEvent.LaunchRequested -> launchSelectedGame()
             is MainUiEvent.LaunchGameDirectly -> gameItemsMap[event.storageId]?.let(::launchGame)
+            is MainUiEvent.SteamSyncConflictKeepLocal ->
+                resolveSteamSyncConflict(SteamCloudDirection.PREFER_LOCAL)
+            is MainUiEvent.SteamSyncConflictKeepCloud ->
+                resolveSteamSyncConflict(SteamCloudDirection.PREFER_REMOTE)
+            is MainUiEvent.SteamSyncConflictCancelSync -> cancelSteamSyncConflict()
             is MainUiEvent.DeleteRequested -> requestDeleteSelectedGame()
             is MainUiEvent.DeleteDialogDismissed -> dismissDeleteDialog()
             is MainUiEvent.DeleteConfirmed -> confirmDelete()
@@ -91,6 +104,7 @@ class MainViewModel(
             is MainUiEvent.AppResumed -> {
                 _uiState.update { it.copy(isVideoPlaying = true) }
                 checkAppUpdate(force = false)
+                consumePendingSteamSync()
             }
             is MainUiEvent.AppPaused -> _uiState.update { it.copy(isVideoPlaying = false) }
             is MainUiEvent.AnnouncementTabOpened -> markAnnouncementsAsRead()
@@ -348,10 +362,109 @@ class MainViewModel(
     }
 
     private fun launchGame(game: GameItem) {
+        val steamGame = SteamAutoSyncCoordinator.steamGameForGameId(game.gameId)
+        if (steamGame == null || !steamAutoSync.hasSavedSession()) {
+            doLaunchGame(game, steamGame)
+            return
+        }
+        // Sync automático pré-jogo, fail-open: falha/timeout lança mesmo assim;
+        // conflito espera a escolha do usuário no diálogo.
         viewModelScope.launch {
+            _uiState.update { it.copy(isSteamSyncing = true) }
+            val result = steamAutoSync.syncNow(steamGame)
+            _uiState.update { it.copy(isSteamSyncing = false) }
+            when (result) {
+                is SteamCloudResult.Conflict -> {
+                    pendingLaunchGame = game
+                    _uiState.update {
+                        it.copy(
+                            steamSyncConflictGameName = steamGame.displayName,
+                            steamSyncConflictLocalNewer = result.localNewer
+                        )
+                    }
+                }
+                is SteamCloudResult.Failed -> {
+                    emitEffect(
+                        MainUiEffect.ShowToast(
+                            appContext.getString(R.string.steam_cloud_failed, result.message)
+                        )
+                    )
+                    doLaunchGame(game, steamGame)
+                }
+                else -> doLaunchGame(game, steamGame)
+            }
+        }
+    }
+
+    private fun resolveSteamSyncConflict(direction: SteamCloudDirection) {
+        val game = pendingLaunchGame ?: return
+        pendingLaunchGame = null
+        _uiState.update {
+            it.copy(steamSyncConflictGameName = null, steamSyncConflictLocalNewer = null)
+        }
+        val steamGame = SteamAutoSyncCoordinator.steamGameForGameId(game.gameId)
+        viewModelScope.launch {
+            if (steamGame != null) {
+                _uiState.update { it.copy(isSteamSyncing = true) }
+                val result = steamAutoSync.syncNow(steamGame, direction)
+                _uiState.update { it.copy(isSteamSyncing = false) }
+                if (result is SteamCloudResult.Failed) {
+                    emitEffect(
+                        MainUiEffect.ShowToast(
+                            appContext.getString(R.string.steam_cloud_failed, result.message)
+                        )
+                    )
+                }
+            }
+            doLaunchGame(game, steamGame)
+        }
+    }
+
+    private fun cancelSteamSyncConflict() {
+        val game = pendingLaunchGame ?: return
+        pendingLaunchGame = null
+        _uiState.update {
+            it.copy(steamSyncConflictGameName = null, steamSyncConflictLocalNewer = null)
+        }
+        doLaunchGame(game, SteamAutoSyncCoordinator.steamGameForGameId(game.gameId))
+    }
+
+    /** Consome a pendência de sync pós-jogo ao voltar ao foreground. */
+    private fun consumePendingSteamSync() {
+        val now = System.currentTimeMillis()
+        if (now - lastPostGameSyncAttemptAt < POST_GAME_SYNC_THROTTLE_MS) return
+        lastPostGameSyncAttemptAt = now
+        viewModelScope.launch {
+            when (val result = steamAutoSync.consumePendingPostGameSync()) {
+                is SteamCloudResult.Success -> emitEffect(
+                    MainUiEffect.ShowToast(
+                        appContext.getString(
+                            R.string.steam_cloud_done, result.downloaded, result.uploaded
+                        )
+                    )
+                )
+                is SteamCloudResult.Conflict -> emitEffect(
+                    MainUiEffect.ShowToast(
+                        appContext.getString(R.string.steam_cloud_conflict_title)
+                    )
+                )
+                is SteamCloudResult.Failed -> AppLog.w(
+                    "MainViewModel", "Post-game Steam sync failed: ${result.message}"
+                )
+                null -> Unit
+            }
+        }
+    }
+
+    private fun doLaunchGame(game: GameItem, steamGame: SteamGame?) {
+        viewModelScope.launch {
+            if (steamGame != null && steamAutoSync.hasSavedSession()) {
+                steamAutoSync.markPendingPostGameSync(steamGame)
+            }
             val success = try {
                 gameLaunchManager.launchGame(game)
             } catch (e: ActivityNotFoundException) {
+                if (steamGame != null) steamAutoSync.clearPending()
                 val message = when (game.launchEngine) {
                     GameEngine.LOVE -> R.string.launch_install_love
                     else -> R.string.game_launch_failed
@@ -363,9 +476,11 @@ class MainViewModel(
                 false
             }
             if (!success) {
+                if (steamGame != null) steamAutoSync.clearPending()
                 emitEffect(MainUiEffect.ShowToast(appContext.getString(R.string.game_launch_failed)))
                 return@launch
             }
+            if (steamGame != null) steamAutoSync.announcePlaying(steamGame)
             if (SettingsAccess.isKillLauncherUIAfterLaunch) {
                 emitEffect(MainUiEffect.ExitLauncher)
             }

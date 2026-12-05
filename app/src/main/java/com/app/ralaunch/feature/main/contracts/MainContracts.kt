@@ -15,7 +15,12 @@ data class MainUiState(
     val gamePendingDeletion: GameItemUi? = null,
     val deletePosition: Int = -1,
     val isDeletingGame: Boolean = false,
-    val availableUpdate: AppUpdateUiModel? = null
+    val availableUpdate: AppUpdateUiModel? = null,
+    /** Sync automático da Steam em andamento antes do lançamento. */
+    val isSteamSyncing: Boolean = false,
+    /** Jogo aguardando resolução de conflito de saves da Steam. */
+    val steamSyncConflictGameName: String? = null,
+    val steamSyncConflictLocalNewer: Boolean? = null
 )
 
 data class ForceAnnouncementUiModel(
@@ -46,6 +51,9 @@ sealed interface MainUiEvent {
     data object LaunchRequested : MainUiEvent
     /** Launches a game, skipping the Olympus step (used by Olympus' Play button). */
     data class LaunchGameDirectly(val storageId: String) : MainUiEvent
+    data object SteamSyncConflictKeepLocal : MainUiEvent
+    data object SteamSyncConflictKeepCloud : MainUiEvent
+    data object SteamSyncConflictCancelSync : MainUiEvent
     data object DeleteRequested : MainUiEvent
     data object DeleteDialogDismissed : MainUiEvent
     data object DeleteConfirmed : MainUiEvent

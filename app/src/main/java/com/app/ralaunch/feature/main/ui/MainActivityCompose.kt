@@ -857,6 +857,61 @@ class MainActivityCompose : BaseActivity() {
                 )
             }
 
+            if (state.isSteamSyncing) {
+                AlertDialog(
+                    onDismissRequest = {},
+                    title = { Text(stringResource(R.string.steam_cloud_title)) },
+                    text = {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator()
+                            Text(stringResource(R.string.steam_cloud_syncing))
+                        }
+                    },
+                    confirmButton = {}
+                )
+            }
+
+            state.steamSyncConflictGameName?.let {
+                val newer = stringResource(
+                    if (state.steamSyncConflictLocalNewer == true) {
+                        R.string.steam_cloud_local
+                    } else {
+                        R.string.steam_cloud_remote
+                    }
+                )
+                AlertDialog(
+                    onDismissRequest = { onEvent(MainUiEvent.SteamSyncConflictCancelSync) },
+                    title = { Text(stringResource(R.string.steam_cloud_conflict_title)) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.steam_cloud_conflict_body, newer))
+                            TextButton(
+                                onClick = { onEvent(MainUiEvent.SteamSyncConflictCancelSync) }
+                            ) {
+                                Text(stringResource(R.string.steam_cloud_launch_without_sync))
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = { onEvent(MainUiEvent.SteamSyncConflictKeepLocal) }
+                        ) {
+                            Text(stringResource(R.string.steam_cloud_use_local))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = { onEvent(MainUiEvent.SteamSyncConflictKeepCloud) }
+                        ) {
+                            Text(stringResource(R.string.steam_cloud_use_remote))
+                        }
+                    }
+                )
+            }
+
             if (!showMissingPermissionDialog && state.forceAnnouncement == null && updateDownloadUiState == null) {
                 state.availableUpdate?.let { update ->
                     AppUpdateComposeDialog(

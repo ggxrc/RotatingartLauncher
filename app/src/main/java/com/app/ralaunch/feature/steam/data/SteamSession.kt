@@ -2,6 +2,7 @@ package com.app.ralaunch.feature.steam.data
 
 import android.content.Context
 import android.os.Build
+import android.os.Process
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.feature.steam.model.SteamGuardChallenge
 import com.app.ralaunch.feature.steam.model.SteamGuardType
@@ -110,18 +111,25 @@ class SteamSession(
      *
      * Assinaturas conferidas no JavaSteam 1.8.0:
      * `SteamApps.notifyGamesPlayed(List<GamePlayedInfo>, EOSType, Int, Boolean)`,
-     * overload só com `EOSType` para limpar, e
+     * limpeza chamando só com `clientOsType` (lista vazia por padrão), e
      * `SteamFriends.setPersonaState(EPersonaState)`.
      */
     fun setPlaying(appId: Int?) {
         if (!isLoggedIn) return
         runCatching {
             if (appId == null) {
-                steamApps?.notifyGamesPlayed(EOSType.AndroidUnknown)
+                steamApps?.notifyGamesPlayed(clientOsType = EOSType.AndroidUnknown)
             } else {
                 steamFriends?.setPersonaState(EPersonaState.Online)
                 steamApps?.notifyGamesPlayed(
-                    listOf(GamePlayedInfo(gameId = appId.toLong())),
+                    listOf(
+                        GamePlayedInfo(
+                            gameId = appId.toLong(),
+                            processId = Process.myPid(),
+                            ownerId = accountId.toInt(),
+                            gameBuildId = 0
+                        )
+                    ),
                     EOSType.AndroidUnknown
                 )
             }

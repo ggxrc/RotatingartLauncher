@@ -1,18 +1,15 @@
 package com.app.ralaunch.feature.steam.vm
 
 import android.content.Context
-import android.os.Build
 import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.ralaunch.R
 import com.app.ralaunch.core.logging.AppLog
-import com.app.ralaunch.core.platform.runtime.GameLauncher
 import com.app.ralaunch.feature.gog.domain.ModLoaderVersionFetcher
-import com.app.ralaunch.feature.steam.data.SteamCloudSync
+import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
 import com.app.ralaunch.feature.steam.data.SteamSession
-import com.app.ralaunch.feature.steam.data.SteamTokenStore
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
@@ -53,7 +50,7 @@ class SteamViewModel(
     private val appContext: Context,
     private val session: SteamSession,
     private val downloader: SteamGameDownloader,
-    private val tokenStore: SteamTokenStore
+    private val autoSync: SteamAutoSyncCoordinator
 ) : ViewModel() {
 
     private val extra = MutableStateFlow(SteamUiState())
@@ -113,19 +110,11 @@ class SteamViewModel(
     }
 
     fun syncCloud(game: SteamGame, direction: SteamCloudDirection = SteamCloudDirection.AUTO) {
-        val cloud = session.steamCloud
-        if (cloud == null || !session.isLoggedIn) return
+        if (!autoSync.hasSavedSession()) return
         extra.update { it.copy(cloudBusy = true, cloudConflictLocalNewer = null, cloudGame = game) }
         viewModelScope.launch {
-            val sync = SteamCloudSync(
-                cloud = cloud,
-                game = game,
-                clientId = tokenStore.load()?.clientId ?: 0L,
-                machineName = Build.MODEL ?: "Android",
-                saveRoot = saveRoot(game),
-                stateFile = File(appContext.filesDir, cloudStateFileName(game))
-            )
-            when (val result = sync.sync(direction)) {
+            // Mesmo coordenador do sync automático: mutex global compartilhado.
+            when (val result = autoSync.syncNow(game, direction)) {
                 is SteamCloudResult.Success -> {
                     toast(appContext.getString(R.string.steam_cloud_done, result.downloaded, result.uploaded))
                     extra.update { it.copy(cloudBusy = false, cloudGame = null) }
@@ -136,6 +125,7 @@ class SteamViewModel(
                     toast(appContext.getString(R.string.steam_cloud_failed, result.message))
                     extra.update { it.copy(cloudBusy = false, cloudGame = null) }
                 }
+                null -> extra.update { it.copy(cloudBusy = false, cloudGame = null) }
             }
         }
     }
@@ -150,16 +140,6 @@ class SteamViewModel(
 
     private suspend fun toast(message: String) = _effect.emit(SteamUiEffect.ShowToast(message))
 
-    /** Mesmo diretório de dados do GameLauncher: $XDG_DATA_HOME/<jogo>. */
-    private fun saveRoot(game: SteamGame) = File(
-        Environment.getExternalStorageDirectory(),
-        "${GameLauncher.DEFAULT_DATA_DIR_NAME}/${game.saveDirName}"
-    )
-
-    /** Celeste mantém o nome antigo para não perder o snapshot da última sincronização. */
-    private fun cloudStateFileName(game: SteamGame) =
-        if (game == SteamGame.CELESTE) "steam_cloud_state.json"
-        else "steam_cloud_state_${game.name.lowercase()}.json"
 
     private suspend fun downloadLatestEverest(dir: File): String? = withContext(Dispatchers.IO) {
         val version = ModLoaderVersionFetcher.fetchVersions("Everest", 1).firstOrNull() ?: return@withContext null

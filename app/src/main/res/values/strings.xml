@@ -2162,6 +2162,7 @@
     <string name="steam_cloud_remote">Cloud</string>
     <string name="steam_cloud_use_local">Keep local</string>
     <string name="steam_cloud_use_remote">Keep cloud</string>
+    <string name="steam_cloud_launch_without_sync">Launch without syncing</string>
     <string name="theme_picker_follow_now">Showing %1$s now, as the system is set</string>
     <string name="announcement_error_title">Couldn\'t load announcements</string>
     <string name="error_check_connection">Check your internet connection, then try again.</string>

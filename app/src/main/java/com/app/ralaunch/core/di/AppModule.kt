@@ -260,7 +260,8 @@ val appModule = module {
             gameLaunchManager = get(),
             settingsRepository = get(),
             announcementRepositoryService = get(),
-            launcherUpdateChecker = get()
+            launcherUpdateChecker = get(),
+            steamAutoSync = get()
         )
     }
 
@@ -319,7 +320,7 @@ val appModule = module {
             appContext = androidContext(),
             session = get(),
             downloader = get(),
-            tokenStore = get()
+            autoSync = get()
         )
     }
 
