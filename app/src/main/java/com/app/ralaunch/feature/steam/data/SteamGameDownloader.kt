@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Baixa um [SteamGame] (depot da plataforma do jogo, branch público) com o DepotDownloader do JavaSteam.
@@ -186,21 +187,23 @@ class SteamGameDownloader(private val session: SteamSession) {
     ): String? {
         runFailure = null
         val lastActivity = AtomicLong(System.currentTimeMillis())
-        var lastStatus = ""
-        var lastPercent = 0f
+        // O listener roda nas threads do DepotDownloader, não na do run:
+        // status/percentual precisam ser atômicos como lastActivity.
+        val lastStatus = AtomicReference("")
+        val lastPercent = AtomicReference(0f)
         val markActivity = { lastActivity.set(System.currentTimeMillis()) }
 
         val listener = object : IDownloadListener {
             override fun onStatusUpdate(message: String) {
                 markActivity()
-                lastStatus = message
-                onProgress(message, lastPercent)
+                lastStatus.set(message)
+                onProgress(message, lastPercent.get())
             }
 
             override fun onChunkCompleted(depotId: Int, depotPercentComplete: Float, compressedBytes: Long, uncompressedBytes: Long) {
                 markActivity()
-                lastPercent = depotPercentComplete.coerceIn(0f, 1f)
-                onProgress(lastStatus, lastPercent)
+                lastPercent.set(depotPercentComplete.coerceIn(0f, 1f))
+                onProgress(lastStatus.get(), lastPercent.get())
             }
 
             override fun onDownloadFailed(item: DownloadItem, error: Throwable) {
