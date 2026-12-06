@@ -25,6 +25,7 @@ import com.app.ralaunch.R
 import com.app.ralaunch.feature.gog.ui.components.GogDownloadDialog
 import com.app.ralaunch.feature.gog.vm.GogUiEffect
 import com.app.ralaunch.feature.gog.vm.GogViewModel
+import com.app.ralaunch.feature.installer.EverestBuild
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -34,7 +35,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun DownloadScreenWrapper(
     onBack: () -> Unit,
-    onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?) -> Unit = { _, _, _ -> },
+    onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?, everestBuild: EverestBuild?) -> Unit = { _, _, _, _ -> },
     onOpenConnections: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -58,7 +59,7 @@ fun DownloadScreenWrapper(
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(effect.url)))
                 }
                 is GogUiEffect.NavigateToImport -> {
-                    onNavigateToImport(effect.gamePath, effect.modLoaderPath, effect.gameName)
+                    onNavigateToImport(effect.gamePath, effect.modLoaderPath, effect.gameName, effect.everestBuild)
                 }
             }
         }

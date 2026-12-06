@@ -2,6 +2,7 @@ package com.app.ralaunch.feature.installer.plugins
 
 import com.app.ralaunch.R
 import com.app.ralaunch.RaLaunchApp
+import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.core.platform.runtime.GameLauncher
 import com.app.ralaunch.feature.installer.*
 import com.app.ralaunch.feature.patch.data.PatchManager
@@ -55,6 +56,16 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
         modLoaderFile: File?,
         gameStorageRoot: File,
         callback: InstallCallback
+    ) {
+        install(gameFile, modLoaderFile, gameStorageRoot, callback, everestBuild = null)
+    }
+
+    override fun install(
+        gameFile: File,
+        modLoaderFile: File?,
+        gameStorageRoot: File,
+        callback: InstallCallback,
+        everestBuild: EverestBuild?
     ) {
         isCancelled = false
 
@@ -113,7 +124,7 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
                             55
                         )
                     }
-                    installEverest(modLoaderFile, gameStorageRoot, callback)
+                    installEverest(modLoaderFile, gameStorageRoot, callback, everestBuild)
                     definition = GameDefinition.EVEREST
                 }
 
@@ -159,7 +170,12 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
         }
     }
 
-    private suspend fun installEverest(modLoaderFile: File, outputDir: File, callback: InstallCallback) {
+    private suspend fun installEverest(
+        modLoaderFile: File,
+        outputDir: File,
+        callback: InstallCallback,
+        everestBuild: EverestBuild?
+    ) {
         val extractResult = GameExtractorUtils.extractZip(
             zipFile = modLoaderFile,
             outputDir = outputDir,
@@ -236,5 +252,35 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
                 )
             )
         }
+
+        // MiniInstaller com exit 0: registra a build instalada para o Olympus
+        // enxergar (`ral-olympus.json`, mesmo schema que EverestVersionService
+        // lê). Sem build determinável, nada é registrado — nunca se inventa
+        // número. Falha aqui não falha a instalação.
+        recordEverestVersion(
+            outputDir,
+            everestBuild ?: EverestVersionRecord.parseFileName(modLoaderFile.name)
+        )
+    }
+
+    private fun recordEverestVersion(outputDir: File, build: EverestBuild?) {
+        if (build == null || isCancelled) return
+        try {
+            val stateFile = File(outputDir, EverestVersionRecord.STATE_FILE_NAME)
+            val existingText = stateFile.takeIf { it.isFile }?.readText()
+            val textToWrite = EverestVersionRecord.stateTextToWrite(
+                existingText = existingText,
+                build = build,
+                installedAt = System.currentTimeMillis()
+            ) ?: return
+            stateFile.writeText(textToWrite)
+            AppLog.i(TAG, "Everest build registrada: ${build.version} (${build.branch})")
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Não foi possível registrar a versão do Everest: ${e.message}")
+        }
+    }
+
+    private companion object {
+        const val TAG = "CelesteInstallPlugin"
     }
 }

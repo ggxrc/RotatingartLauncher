@@ -18,6 +18,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.ralaunch.R
+import com.app.ralaunch.feature.installer.EverestBuild
 import com.app.ralaunch.feature.steam.model.SteamLoginState
 import com.app.ralaunch.feature.steam.vm.SteamUiEffect
 import com.app.ralaunch.feature.steam.vm.SteamViewModel
@@ -29,7 +30,7 @@ import org.koin.compose.viewmodel.koinViewModel
  */
 @Composable
 fun SteamScreenWrapper(
-    onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?) -> Unit,
+    onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?, everestBuild: EverestBuild?) -> Unit,
     onOpenConnections: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -44,7 +45,7 @@ fun SteamScreenWrapper(
             when (effect) {
                 is SteamUiEffect.ShowToast -> Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
                 is SteamUiEffect.NavigateToImport ->
-                    onNavigateToImport(effect.gamePath, effect.modLoaderPath, effect.gameName)
+                    onNavigateToImport(effect.gamePath, effect.modLoaderPath, effect.gameName, effect.everestBuild)
             }
         }
     }

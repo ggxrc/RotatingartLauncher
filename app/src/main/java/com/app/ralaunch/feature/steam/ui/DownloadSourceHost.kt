@@ -19,6 +19,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.app.ralaunch.feature.installer.EverestBuild
 
 /**
  * 下载页的来源切换：GOG（既有流程）/ Steam。
@@ -26,7 +27,7 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun DownloadSourceHost(
-    onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?) -> Unit,
+    onNavigateToImport: (gamePath: String?, modLoaderPath: String?, gameName: String?, everestBuild: EverestBuild?) -> Unit,
     gogContent: @Composable (Modifier) -> Unit,
     onOpenConnections: () -> Unit = {},
     modifier: Modifier = Modifier

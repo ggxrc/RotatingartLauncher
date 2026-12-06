@@ -1,10 +1,14 @@
 package com.app.ralaunch.feature.installer.contract
 
+import com.app.ralaunch.feature.installer.EverestBuild
+
 data class InstallerUiState(
     val gameFilePath: String? = null,
     val detectedGameName: String? = null,
     val modLoaderFilePath: String? = null,
     val detectedModLoaderName: String? = null,
+    /** Build do Everest conhecida no download (null quando desconhecida). */
+    val everestBuild: EverestBuild? = null,
     val isImporting: Boolean = false,
     val progress: Int = 0,
     val status: String = "",
@@ -35,7 +39,8 @@ sealed interface InstallerUiEvent {
     data class PrefillFromDownload(
         val gameFilePath: String?,
         val modLoaderFilePath: String?,
-        val detectedGameName: String?
+        val detectedGameName: String?,
+        val everestBuild: EverestBuild? = null
     ) : InstallerUiEvent
 
     data class BrowseRequested(val fileType: InstallerFileType) : InstallerUiEvent

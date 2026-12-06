@@ -74,11 +74,14 @@ class GameInstaller(private val gameRepository: IGameRepositoryServiceV3) {
      * 安装游戏
      * @param gameFilePath 游戏本体文件路径（.sh 或 .zip）
      * @param modLoaderFilePath 模组加载器文件路径（.zip）
+     * @param everestBuild 安装的 Everest build, quando conhecida no download
+     *   (só Celeste/Everest usa; null quando desconhecida)
      * @param callback 安装回调
      */
     fun install(
         gameFilePath: String,
         modLoaderFilePath: String? = null,
+        everestBuild: EverestBuild? = null,
         callback: InstallCallback
     ) {
         val gameFile = File(gameFilePath)
@@ -124,7 +127,8 @@ class GameInstaller(private val gameRepository: IGameRepositoryServiceV3) {
             gameFile,
             modLoaderFile,
             gameStorageRootFile,
-            CleanupCallback(gameStorageRootFile, callback)
+            CleanupCallback(gameStorageRootFile, callback),
+            everestBuild
         )
     }
     

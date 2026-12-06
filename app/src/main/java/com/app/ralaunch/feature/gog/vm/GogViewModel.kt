@@ -16,6 +16,8 @@ import com.app.ralaunch.feature.gog.domain.ModLoaderConfigManager.ModLoaderVersi
 import com.app.ralaunch.feature.gog.model.GogGameUi
 import com.app.ralaunch.feature.gog.model.GogUiState
 import com.app.ralaunch.feature.gog.ui.components.DownloadStatus
+import com.app.ralaunch.feature.installer.EverestBuild
+import com.app.ralaunch.feature.installer.EverestVersionRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -48,7 +50,8 @@ sealed class GogUiEffect {
     data class NavigateToImport(
         val gamePath: String?,
         val modLoaderPath: String?,
-        val gameName: String?
+        val gameName: String?,
+        val everestBuild: EverestBuild? = null
     ) : GogUiEffect()
 }
 
@@ -341,11 +344,19 @@ class GogViewModel(
         val state = _uiState.value
         _uiState.update { it.copy(showDownloadDialog = false) }
         viewModelScope.launch {
+            // Só o Celeste usa Everest: a versão selecionada é a tag do
+            // release (ex. `stable-1.6722.0`); outras regras passam null e o
+            // instalador segue sem registro de versão.
+            val everestBuild =
+                if (state.currentModLoaderRule?.name.equals("Everest", ignoreCase = true)) {
+                    EverestVersionRecord.parseTag(state.selectedModLoaderVersion?.version)
+                } else null
             _effect.emit(
                 GogUiEffect.NavigateToImport(
                     gamePath = state.downloadedGamePath,
                     modLoaderPath = state.downloadedModLoaderPath,
-                    gameName = state.currentGame?.title
+                    gameName = state.currentGame?.title,
+                    everestBuild = everestBuild
                 )
             )
         }

@@ -10,6 +10,7 @@ import com.app.ralaunch.core.common.MessageHelper
 import com.app.ralaunch.core.navigation.NavState
 import com.app.ralaunch.core.navigation.Screen
 import com.app.ralaunch.core.navigation.navigateToGames
+import com.app.ralaunch.feature.installer.EverestBuild
 import com.app.ralaunch.feature.installer.contract.InstallerFileType
 import com.app.ralaunch.feature.installer.contract.InstallerUiEffect
 import com.app.ralaunch.feature.installer.contract.InstallerUiEvent
@@ -17,7 +18,7 @@ import com.app.ralaunch.feature.installer.vm.InstallerViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
 data class InstallerRouteActions(
-    val prefillFromDownload: (String?, String?, String?) -> Unit,
+    val prefillFromDownload: (String?, String?, String?, EverestBuild?) -> Unit,
     val onFileSelected: (String?, String) -> Unit
 )
 
@@ -27,12 +28,13 @@ fun rememberInstallerRouteActions(): InstallerRouteActions {
 
     return remember(viewModel) {
         InstallerRouteActions(
-            prefillFromDownload = { gamePath, modLoaderPath, gameName ->
+            prefillFromDownload = { gamePath, modLoaderPath, gameName, everestBuild ->
                 viewModel.onEvent(
                     InstallerUiEvent.PrefillFromDownload(
                         gameFilePath = gamePath,
                         modLoaderFilePath = modLoaderPath,
-                        detectedGameName = gameName
+                        detectedGameName = gameName,
+                        everestBuild = everestBuild
                     )
                 )
             },

@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.app.ralaunch.R
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.feature.gog.domain.ModLoaderVersionFetcher
+import com.app.ralaunch.feature.installer.EverestBuild
+import com.app.ralaunch.feature.installer.EverestVersionRecord
 import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
 import com.app.ralaunch.feature.steam.data.SteamSession
@@ -50,7 +52,12 @@ data class SteamUiState(
 
 sealed class SteamUiEffect {
     data class ShowToast(val message: String) : SteamUiEffect()
-    data class NavigateToImport(val gamePath: String, val modLoaderPath: String?, val gameName: String) : SteamUiEffect()
+    data class NavigateToImport(
+        val gamePath: String,
+        val modLoaderPath: String?,
+        val gameName: String,
+        val everestBuild: EverestBuild? = null
+    ) : SteamUiEffect()
 }
 
 class SteamViewModel(
@@ -122,7 +129,7 @@ class SteamViewModel(
             when (downloader.state.value.outcome()) {
                 SteamDownloadOutcome.NAVIGATE -> {
                     val done = downloader.state.value as SteamDownloadState.Done
-                    val modLoaderPath = if (game == SteamGame.CELESTE) {
+                    val downloadedEverest = if (game == SteamGame.CELESTE) {
                         extra.update { it.copy(importStatus = appContext.getString(R.string.steam_downloading_everest)) }
                         try {
                             downloadLatestEverest(dir.parentFile!!)
@@ -131,10 +138,12 @@ class SteamViewModel(
                             null
                         }
                     } else null
-                    val completed = CompletedDownload(done.directory, modLoaderPath, game.displayName)
+                    val modLoaderPath = downloadedEverest?.path
+                    val everestBuild = downloadedEverest?.build
+                    val completed = CompletedDownload(done.directory, modLoaderPath, game.displayName, everestBuild)
                     extra.update { it.copy(importStatus = null, completedDownload = completed) }
-                    AppLog.i(TAG, "Steam download ${game.displayName} complete: ${done.directory} everest=${modLoaderPath != null}")
-                    _effect.emit(SteamUiEffect.NavigateToImport(done.directory, modLoaderPath, game.displayName))
+                    AppLog.i(TAG, "Steam download ${game.displayName} complete: ${done.directory} everest=${modLoaderPath != null} build=$everestBuild")
+                    _effect.emit(SteamUiEffect.NavigateToImport(done.directory, modLoaderPath, game.displayName, everestBuild))
                 }
                 SteamDownloadOutcome.SHOW_ERROR -> {
                     val failed = downloader.state.value as SteamDownloadState.Failed
@@ -153,7 +162,7 @@ class SteamViewModel(
         val completed = uiState.value.completedDownload ?: return
         viewModelScope.launch {
             AppLog.i(TAG, "Reopening completed Steam download: ${completed.directory}")
-            _effect.emit(SteamUiEffect.NavigateToImport(completed.directory, completed.modLoaderPath, completed.gameName))
+            _effect.emit(SteamUiEffect.NavigateToImport(completed.directory, completed.modLoaderPath, completed.gameName, completed.everestBuild))
         }
     }
 
@@ -195,7 +204,16 @@ class SteamViewModel(
     private suspend fun toast(message: String) = _effect.emit(SteamUiEffect.ShowToast(message))
 
 
-    private suspend fun downloadLatestEverest(dir: File): String? = withContext(Dispatchers.IO) {
+    /**
+     * Baixa o Everest estável mais recente para [dir].
+     *
+     * @return o arquivo baixado e a build identificada pela tag do release
+     *   (`version` é o tagName, ex. `stable-1.6722.0` → build 6722); null
+     *   quando não há release, e build null quando a tag não tem o formato
+     *   verificado — nesse caso o instalador ainda tenta o parse do nome
+     *   do arquivo.
+     */
+    private suspend fun downloadLatestEverest(dir: File): DownloadedEverest? = withContext(Dispatchers.IO) {
         val version = ModLoaderVersionFetcher.fetchVersions("Everest", 1).firstOrNull() ?: return@withContext null
         val target = File(dir, version.fileName)
         val conn = URL(version.url).openConnection() as HttpURLConnection
@@ -209,8 +227,11 @@ class SteamViewModel(
         } finally {
             conn.disconnect()
         }
-        target.absolutePath
+        DownloadedEverest(target.absolutePath, EverestVersionRecord.parseTag(version.version))
     }
+
+    /** Everest baixado pela Steam, com a build identificada (quando possível). */
+    private data class DownloadedEverest(val path: String, val build: EverestBuild?)
 
     private companion object {
         const val TAG = "SteamViewModel"

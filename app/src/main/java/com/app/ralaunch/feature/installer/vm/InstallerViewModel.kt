@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.app.ralaunch.R
 import com.app.ralaunch.core.di.contract.IGameRepositoryServiceV3
 import com.app.ralaunch.core.model.GameItem
+import com.app.ralaunch.feature.installer.EverestBuild
 import com.app.ralaunch.feature.installer.GameInstaller
 import com.app.ralaunch.feature.installer.InstallCallback
 import com.app.ralaunch.feature.installer.InstallPluginRegistry
@@ -43,7 +44,8 @@ class InstallerViewModel(
             is InstallerUiEvent.PrefillFromDownload -> prefillFromDownload(
                 gameFilePath = event.gameFilePath,
                 modLoaderFilePath = event.modLoaderFilePath,
-                detectedGameName = event.detectedGameName
+                detectedGameName = event.detectedGameName,
+                everestBuild = event.everestBuild
             )
 
             is InstallerUiEvent.BrowseRequested -> browseFor(event.fileType)
@@ -62,7 +64,8 @@ class InstallerViewModel(
     private fun prefillFromDownload(
         gameFilePath: String?,
         modLoaderFilePath: String?,
-        detectedGameName: String?
+        detectedGameName: String?,
+        everestBuild: EverestBuild? = null
     ) {
         if (_uiState.value.isImporting) return
 
@@ -73,6 +76,7 @@ class InstallerViewModel(
                     ?: gameFilePath?.let(::fallbackDisplayName),
                 modLoaderFilePath = modLoaderFilePath,
                 detectedModLoaderName = modLoaderFilePath?.let(::fallbackDisplayName),
+                everestBuild = everestBuild,
                 progress = 0,
                 status = "",
                 errorMessage = null
@@ -186,6 +190,7 @@ class InstallerViewModel(
         installer.install(
             gameFilePath = state.gameFilePath.orEmpty(),
             modLoaderFilePath = state.modLoaderFilePath,
+            everestBuild = state.everestBuild,
             callback = object : InstallCallback {
                 override fun onProgress(message: String, progress: Int) {
                     _uiState.update {

@@ -108,6 +108,7 @@ import com.app.ralaunch.feature.controls.packs.ui.ControlStoreScreenWrapper
 import com.app.ralaunch.feature.controls.ui.ControlLayoutScreenWrapper
 import com.app.ralaunch.feature.filebrowser.ui.FileBrowserScreenWrapper
 import com.app.ralaunch.feature.gog.ui.DownloadScreenWrapper
+import com.app.ralaunch.feature.installer.EverestBuild
 import com.app.ralaunch.feature.installer.ui.InstallerScreenWrapper
 import com.app.ralaunch.feature.steam.ui.DownloadSourceHost
 import com.app.ralaunch.feature.installer.ui.rememberInstallerRouteActions
@@ -744,8 +745,8 @@ class MainActivityCompose : BaseActivity() {
                             )
                         }
                         is Screen.Download -> {
-                            val openImport = { gamePath: String?, modLoaderPath: String?, gameName: String? ->
-                                installerActions.prefillFromDownload(gamePath, modLoaderPath, gameName)
+                            val openImport = { gamePath: String?, modLoaderPath: String?, gameName: String?, everestBuild: EverestBuild? ->
+                                installerActions.prefillFromDownload(gamePath, modLoaderPath, gameName, everestBuild)
                                 navState.navigateTo(Screen.Import)
                             }
                             DownloadSourceHost(

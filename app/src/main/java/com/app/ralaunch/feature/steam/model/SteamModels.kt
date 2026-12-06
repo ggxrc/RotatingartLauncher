@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.steam.model
 
+import com.app.ralaunch.feature.installer.EverestBuild
+
 /**
  * Steam Guard 挑战类型。
  * [DEVICE_CONFIRMATION]: aprovar o login no app Steam do celular; o código do autenticador
@@ -28,7 +30,9 @@ sealed class SteamDownloadState {
 data class CompletedDownload(
     val directory: String,
     val modLoaderPath: String?,
-    val gameName: String
+    val gameName: String,
+    /** Build do Everest baixada junto (null quando desconhecida ou sem mod loader). */
+    val everestBuild: EverestBuild? = null
 )
 
 /**

@@ -43,6 +43,8 @@ interface GameInstallPlugin {
      * @param modLoaderFile 模组加载器文件（可选）
      * @param gameStorageRoot 输出目录
      * @param callback 安装回调
+     * @param everestBuild 安装的 Everest build（仅 Celeste/Everest；null
+     *   quando desconhecida — o plugin tenta o fallback pelo nome do arquivo)
      */
     fun install(
         gameFile: File,
@@ -50,6 +52,23 @@ interface GameInstallPlugin {
         gameStorageRoot: File,
         callback: InstallCallback
     )
+
+    /**
+     * 安装游戏，com a build do Everest quando conhecida.
+     *
+     * Implementação padrão delega para a variante sem versão, para os
+     * outros plugins (Terraria, SMAPI, tModLoader) não precisarem mudar:
+     * só o [CelesteInstallPlugin] sobrescreve esta variante.
+     */
+    fun install(
+        gameFile: File,
+        modLoaderFile: File?,
+        gameStorageRoot: File,
+        callback: InstallCallback,
+        everestBuild: EverestBuild?
+    ) {
+        install(gameFile, modLoaderFile, gameStorageRoot, callback)
+    }
     
     /**
      * 取消安装
