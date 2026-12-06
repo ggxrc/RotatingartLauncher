@@ -8,14 +8,19 @@ import `in`.dragonbra.javasteam.depotdownloader.DepotDownloader
 import `in`.dragonbra.javasteam.depotdownloader.IDownloadListener
 import `in`.dragonbra.javasteam.depotdownloader.data.AppItem
 import `in`.dragonbra.javasteam.depotdownloader.data.DownloadItem
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Baixa um [SteamGame] (depot da plataforma do jogo, branch público) com o DepotDownloader do JavaSteam.
@@ -25,6 +30,14 @@ import java.io.File
  * instalados) é mantido de propósito: a importação o copia junto para o
  * diretório do jogo instalado, e é ele que permite a atualização incremental
  * pré-lançamento ([updateInPlace]) sem baixar o jogo inteiro de novo.
+ *
+ * Contrato de estado (o bug do download 0% que some):
+ * - Todo run termina num estado terminal visível (`Done` ou `Failed`) e com
+ *   log; nunca some em silêncio. `runDepotDownload` devolve o erro em vez
+ *   de falar via `_state`, e `updateInPlace` não toca no estado da UI de
+ *   Downloads — só no `onProgress` do lançamento.
+ * - Sem nenhum callback do DepotDownloader por [SteamDownloadWatchdog.STALL_TIMEOUT_MS],
+ *   o watchdog fecha o downloader e o run falha com mensagem clara.
  */
 class SteamGameDownloader(private val session: SteamSession) {
 
@@ -33,12 +46,42 @@ class SteamGameDownloader(private val session: SteamSession) {
 
     @Volatile private var downloader: DepotDownloader? = null
 
+    /**
+     * Primeiro erro do run em andamento (listener, exceção ou watchdog).
+     * `cancel()` escreve aqui de fora; o run lê no fim. É zerado no início
+     * de cada run, com o mutex segurado.
+     */
+    @Volatile private var runFailure: String? = null
+
     /** Serializa download e update: o DepotDownloader não pode rodar duas vezes. */
     private val downloadMutex = Mutex()
 
     fun cancel() {
+        if (runFailure == null) runFailure = CANCELLED_MESSAGE
         runCatching { downloader?.close() }
-        _state.value = SteamDownloadState.Idle
+        if (_state.value is SteamDownloadState.Running) {
+            _state.value = SteamDownloadState.Failed(CANCELLED_MESSAGE)
+        } else if (_state.value !is SteamDownloadState.Failed) {
+            _state.value = SteamDownloadState.Idle
+        }
+        AppLog.i(TAG, "Steam download cancelled")
+    }
+
+    /**
+     * Marca falha quando um run terminou sem estado terminal (ex.: o estado
+     * foi zerado por fora). Usado pelo ViewModel para o download nunca
+     * morrer em silêncio.
+     */
+    fun failIfIdle(message: String) {
+        if (_state.value is SteamDownloadState.Idle) {
+            _state.value = SteamDownloadState.Failed(message)
+            AppLog.w(TAG, "Steam download marked failed (was Idle): $message")
+        }
+    }
+
+    /** Passo pós-download (ex.: baixar o Everest): mantém a UI visível. */
+    fun setImportStatus(status: String) {
+        _state.value = SteamDownloadState.Running(status, 1f)
     }
 
     suspend fun download(game: SteamGame, targetDir: File, branch: String = "public") = withContext(Dispatchers.IO) {
@@ -46,23 +89,31 @@ class SteamGameDownloader(private val session: SteamSession) {
             val client = session.client
             if (client == null || !session.isLoggedIn) {
                 _state.value = SteamDownloadState.Failed("Not logged in to Steam")
+                AppLog.w(TAG, "Steam download ${game.displayName} refused: not logged in")
                 return@withLock
             }
             // A conta precisa ter o jogo; sem licenças o DepotDownloader falha com erro pouco claro
             if (session.licenses.isEmpty()) {
                 _state.value = SteamDownloadState.Failed("No licenses loaded yet, try again")
+                AppLog.w(TAG, "Steam download ${game.displayName} refused: no licenses loaded yet")
                 return@withLock
             }
 
             targetDir.mkdirs()
             _state.value = SteamDownloadState.Running("Preparing", 0f)
 
-            runDepotDownload(client, game, targetDir, branch)
-            if (_state.value !is SteamDownloadState.Failed) {
-                val ok = File(targetDir, game.launchFile).isFile
-                _state.value = if (ok) SteamDownloadState.Done(targetDir.absolutePath)
-                else SteamDownloadState.Failed("${game.launchFile} not found after download (does this account own ${game.displayName}?)")
+            val failure = runDepotDownload(client, game, targetDir, branch) { status, percent ->
+                _state.value = SteamDownloadState.Running(status, percent)
             }
+            if (failure != null) {
+                _state.value = SteamDownloadState.Failed(failure)
+                AppLog.e(TAG, "Steam download ${game.displayName} failed: $failure")
+                return@withLock
+            }
+            val ok = File(targetDir, game.launchFile).isFile
+            _state.value = if (ok) SteamDownloadState.Done(targetDir.absolutePath)
+            else SteamDownloadState.Failed("${game.launchFile} not found after download (does this account own ${game.displayName}?)")
+            AppLog.i(TAG, "Steam download ${game.displayName} terminal: ${_state.value} dir=${targetDir.absolutePath}")
         }
     }
 
@@ -76,7 +127,8 @@ class SteamGameDownloader(private val session: SteamSession) {
      * nunca é sobrescrita pelo depot da Steam. Arquivos que nunca estiveram
      * em um manifest (Everest, mods) não são tocados pelo downloader.
      *
-     * @param onProgress status e progresso (0..1) para a UI de lançamento.
+     * Não toca em [_state]: o progresso do update vai só para [onProgress]
+     * (diálogo de lançamento); a UI de Downloads não é afetada.
      */
     suspend fun updateInPlace(
         game: SteamGame,
@@ -101,14 +153,12 @@ class SteamGameDownloader(private val session: SteamSession) {
 
             val before = SteamManifestIds.readInstalledManifestIds(installDir)
             val exeBefore = SteamManifestIds.fileSignature(File(installDir, game.launchFile))
-            _state.value = SteamDownloadState.Running("Checking for updates", 0f)
             onProgress("Checking for updates", 0f)
-            runDepotDownload(client, game, installDir, branch, onProgress)
-            if (_state.value is SteamDownloadState.Failed) {
-                val message = (_state.value as SteamDownloadState.Failed).message
-                return@withLock SteamUpdateResult.Failed(message)
+            val failure = runDepotDownload(client, game, installDir, branch, onProgress)
+            if (failure != null) {
+                AppLog.w(TAG, "Steam update ${game.displayName} failed: $failure")
+                return@withLock SteamUpdateResult.Failed(failure)
             }
-            _state.value = SteamDownloadState.Idle
             val after = SteamManifestIds.readInstalledManifestIds(installDir)
             if (SteamManifestIds.manifestsChanged(before, after)) {
                 val exeAfter = SteamManifestIds.fileSignature(File(installDir, game.launchFile))
@@ -122,7 +172,14 @@ class SteamGameDownloader(private val session: SteamSession) {
     /**
      * Execução única do DepotDownloader em [targetDir]. Não apaga o
      * `.DepotDownloader`: ele guarda os manifests e o `depot.config`.
-     * Atualiza [_state] e repassa o progresso para [onProgress].
+     *
+     * Devolve null no sucesso ou a mensagem do primeiro erro. O progresso
+     * vai só para [onProgress]; este método nunca escreve em [_state].
+     *
+     * Watchdog: sem nenhum callback do listener por
+     * [SteamDownloadWatchdog.STALL_TIMEOUT_MS], o downloader é fechado
+     * (o `close()` libera o `awaitCompletion`) e o run falha com mensagem
+     * clara em vez de ficar em 0% para sempre.
      */
     private suspend fun runDepotDownload(
         client: `in`.dragonbra.javasteam.steam.steamclient.SteamClient,
@@ -130,61 +187,86 @@ class SteamGameDownloader(private val session: SteamSession) {
         targetDir: File,
         branch: String,
         onProgress: (String, Float) -> Unit = { _, _ -> }
-    ) {
+    ): String? {
+        runFailure = null
+        val lastActivity = AtomicLong(System.currentTimeMillis())
+        var lastStatus = ""
+        var lastPercent = 0f
+        val markActivity = { lastActivity.set(System.currentTimeMillis()) }
+
         val listener = object : IDownloadListener {
             override fun onStatusUpdate(message: String) {
-                val cur = _state.value as? SteamDownloadState.Running
-                val percent = cur?.percent ?: 0f
-                _state.value = SteamDownloadState.Running(message, percent)
-                onProgress(message, percent)
+                markActivity()
+                lastStatus = message
+                onProgress(message, lastPercent)
             }
 
             override fun onChunkCompleted(depotId: Int, depotPercentComplete: Float, compressedBytes: Long, uncompressedBytes: Long) {
-                val cur = _state.value as? SteamDownloadState.Running
-                val percent = depotPercentComplete.coerceIn(0f, 1f)
-                _state.value = SteamDownloadState.Running(cur?.status ?: "", percent)
-                onProgress(cur?.status ?: "", percent)
+                markActivity()
+                lastPercent = depotPercentComplete.coerceIn(0f, 1f)
+                onProgress(lastStatus, lastPercent)
             }
 
             override fun onDownloadFailed(item: DownloadItem, error: Throwable) {
+                markActivity()
                 AppLog.e(TAG, "Depot 下载失败 / Depot download failed", error)
-                _state.value = SteamDownloadState.Failed(error.message ?: error.javaClass.simpleName)
+                if (runFailure == null) runFailure = error.message ?: error.javaClass.simpleName
             }
         }
 
-        try {
-            // Os defaults (8 downloads, 1 escritor de arquivo) deixam o download lento: o destino é
-            // armazenamento compartilhado (FUSE), onde a escrita serial vira o gargalo.
-            val cores = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
-            DepotDownloader(
-                client, session.licenses, false, false,
-                MAX_DOWNLOADS, cores, MAX_FILE_WRITES
-            ).use { dd ->
-                downloader = dd
-                dd.addListener(listener)
-                dd.add(
-                    AppItem(
-                        appId = game.appId,
-                        installToGameNameDirectory = false,
-                        installDirectory = targetDir.absolutePath,
-                        branch = branch,
-                        os = game.depotOs,
-                        osArch = "64",
-                        language = "english",
-                        verify = true
+        return coroutineScope {
+            var dd: DepotDownloader? = null
+            var stalled = false
+            val watchdog = launch {
+                while (isActive) {
+                    delay(SteamDownloadWatchdog.CHECK_INTERVAL_MS)
+                    if (SteamDownloadWatchdog.isStalled(lastActivity.get(), System.currentTimeMillis())) {
+                        stalled = true
+                        if (runFailure == null) runFailure = STALL_MESSAGE
+                        AppLog.w(TAG, "Steam download ${game.displayName} stalled with no progress for ${SteamDownloadWatchdog.STALL_TIMEOUT_MS / 1000}s; closing downloader")
+                        runCatching { dd?.close() }
+                        break
+                    }
+                }
+            }
+            try {
+                // Os defaults (8 downloads, 1 escritor de arquivo) deixam o download lento: o destino é
+                // armazenamento compartilhado (FUSE), onde a escrita serial vira o gargalo.
+                val cores = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+                DepotDownloader(
+                    client, session.licenses, false, false,
+                    MAX_DOWNLOADS, cores, MAX_FILE_WRITES
+                ).use { d ->
+                    dd = d
+                    d.addListener(listener)
+                    d.add(
+                        AppItem(
+                            appId = game.appId,
+                            installToGameNameDirectory = false,
+                            installDirectory = targetDir.absolutePath,
+                            branch = branch,
+                            os = game.depotOs,
+                            osArch = "64",
+                            language = "english",
+                            verify = true
+                        )
                     )
-                )
-                dd.finishAdding()
-                dd.awaitCompletion()
-                dd.removeListener(listener)
+                    d.finishAdding()
+                    d.awaitCompletion()
+                    d.removeListener(listener)
+                }
+            } catch (e: CancellationException) {
+                // Cancelamento estruturado nunca é engolido: quem cancelou decide.
+                throw e
+            } catch (e: Exception) {
+                AppLog.e(TAG, "Steam 下载异常 / Steam download error", e)
+                if (runFailure == null) runFailure = e.message ?: e.javaClass.simpleName
+            } finally {
+                watchdog.cancel()
+                dd = null
             }
-        } catch (e: Exception) {
-            AppLog.e(TAG, "Steam 下载异常 / Steam download error", e)
-            if (_state.value !is SteamDownloadState.Failed) {
-                _state.value = SteamDownloadState.Failed(e.message ?: e.javaClass.simpleName)
-            }
-        } finally {
-            downloader = null
+            if (stalled && runFailure == null) runFailure = STALL_MESSAGE
+            runFailure
         }
     }
 
@@ -192,5 +274,8 @@ class SteamGameDownloader(private val session: SteamSession) {
         const val TAG = "SteamGameDownloader"
         const val MAX_DOWNLOADS = 24
         const val MAX_FILE_WRITES = 4
+        const val CANCELLED_MESSAGE = "Download cancelado"
+        const val STALL_MESSAGE =
+            "Download stalled with no progress for 2 minutes. Check your connection and try again."
     }
 }
