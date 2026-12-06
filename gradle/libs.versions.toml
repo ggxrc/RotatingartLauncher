@@ -38,7 +38,7 @@ lifecycleViewmodel = "2.9.1"
 # Navigation
 navigationCompose = "2.8.5"
 rhino = "1.8.0"
-snakeyamlEngine = "2.9"
+snakeyamlEngine = "3.2"
 gson = "2.14.0"
 sevenzipJBinding = "Release-16.02-2.03"
 javasteam = "1.8.0"
