@@ -79,11 +79,6 @@ class SteamGameDownloader(private val session: SteamSession) {
         }
     }
 
-    /** Passo pós-download (ex.: baixar o Everest): mantém a UI visível. */
-    fun setImportStatus(status: String) {
-        _state.value = SteamDownloadState.Running(status, 1f)
-    }
-
     suspend fun download(game: SteamGame, targetDir: File, branch: String = "public") = withContext(Dispatchers.IO) {
         downloadMutex.withLock {
             val client = session.client

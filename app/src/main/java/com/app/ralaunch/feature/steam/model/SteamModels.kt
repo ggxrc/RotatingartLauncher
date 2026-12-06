@@ -24,6 +24,26 @@ sealed class SteamDownloadState {
     data class Failed(val message: String) : SteamDownloadState()
 }
 
+/** Download concluído aguardando importação (navegação por estado, não só por efeito). */
+data class CompletedDownload(
+    val directory: String,
+    val modLoaderPath: String?,
+    val gameName: String
+)
+
+/**
+ * O que o ViewModel faz com o estado terminal do download. Puro para poder
+ * ser testado: nenhum terminal pode morrer em silêncio — `Done` navega,
+ * `Failed` já é visível na UI, e qualquer outro estado é marcado como falha.
+ */
+enum class SteamDownloadOutcome { NAVIGATE, SHOW_ERROR, MARK_INTERRUPTED }
+
+fun SteamDownloadState.outcome(): SteamDownloadOutcome = when (this) {
+    is SteamDownloadState.Done -> SteamDownloadOutcome.NAVIGATE
+    is SteamDownloadState.Failed -> SteamDownloadOutcome.SHOW_ERROR
+    else -> SteamDownloadOutcome.MARK_INTERRUPTED
+}
+
 /** Resultado da checagem/atualização pré-lançamento de um jogo da Steam. */
 sealed class SteamUpdateResult {
     /** O manifest instalado já é o mais recente; nada foi baixado. */

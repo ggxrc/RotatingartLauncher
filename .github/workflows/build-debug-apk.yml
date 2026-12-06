@@ -41,7 +41,7 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Run Olympus dependency graph tests
-        run: ./gradlew testDebugUnitTest --tests "com.app.ralaunch.feature.olympus.ModDependencyGraphTest" --tests "com.app.ralaunch.feature.game.EverestLoadingStatusTest" --tests "com.app.ralaunch.feature.steam.SteamAutoSyncCoordinatorTest" --tests "com.app.ralaunch.feature.steam.SteamManifestIdsTest"
+        run: ./gradlew testDebugUnitTest --tests "com.app.ralaunch.feature.olympus.ModDependencyGraphTest" --tests "com.app.ralaunch.feature.game.EverestLoadingStatusTest" --tests "com.app.ralaunch.feature.steam.SteamAutoSyncCoordinatorTest" --tests "com.app.ralaunch.feature.steam.SteamManifestIdsTest" --tests "com.app.ralaunch.feature.steam.SteamDownloadWatchdogTest" --tests "com.app.ralaunch.feature.steam.SteamDownloadOutcomeTest"
 
       - name: Build debug APK
         run: ./gradlew assembleDebug

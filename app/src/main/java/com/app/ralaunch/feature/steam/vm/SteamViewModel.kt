@@ -10,11 +10,14 @@ import com.app.ralaunch.feature.gog.domain.ModLoaderVersionFetcher
 import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
 import com.app.ralaunch.feature.steam.data.SteamSession
+import com.app.ralaunch.feature.steam.model.CompletedDownload
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
+import com.app.ralaunch.feature.steam.model.SteamDownloadOutcome
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
 import com.app.ralaunch.feature.steam.model.SteamGame
 import com.app.ralaunch.feature.steam.model.SteamLoginState
+import com.app.ralaunch.feature.steam.model.outcome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,7 +41,11 @@ data class SteamUiState(
     val cloudBusy: Boolean = false,
     val cloudConflictLocalNewer: Boolean? = null,
     /** Jogo da sincronização em andamento ou do conflito pendente */
-    val cloudGame: SteamGame? = null
+    val cloudGame: SteamGame? = null,
+    /** Download concluído aguardando importação (a navegação não depende só do efeito). */
+    val completedDownload: CompletedDownload? = null,
+    /** Status do passo pós-download (ex.: baixar o Everest) — a UI fica visível. */
+    val importStatus: String? = null
 )
 
 sealed class SteamUiEffect {
@@ -87,6 +94,7 @@ class SteamViewModel(
 
     fun logout() {
         downloader.cancel()
+        extra.update { it.copy(completedDownload = null, importStatus = null) }
         // Desconectar desliga o sync automático e a presença: a pendência
         // pós-jogo não pode sincronizar sem conta, e a presença morre com o logOff.
         autoSync.clearPending()
@@ -97,26 +105,62 @@ class SteamViewModel(
     /**
      * Baixa [game] pela Steam e abre a importação. Para o Celeste baixa também o Everest
      * estável mais recente; o Terraria é instalado como vem do depot Linux.
+     *
+     * Nenhum estado terminal morre em silêncio: `Done` guarda o download
+     * concluído no estado (a UI mostra "concluído" + botão) e emite a
+     * navegação; `Failed` já é visível na UI e é logado; qualquer outro
+     * estado é marcado como falha com mensagem.
      */
     fun download(game: SteamGame) {
         viewModelScope.launch(Dispatchers.IO) {
+            extra.update { it.copy(completedDownload = null, importStatus = null) }
             val dir = File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
                 "Steam/${game.displayName}"
             )
             downloader.download(game, dir)
-            val done = downloader.state.value as? SteamDownloadState.Done ?: return@launch
-
-            val modLoaderPath = if (game == SteamGame.CELESTE) {
-                try {
-                    downloadLatestEverest(dir.parentFile!!)
-                } catch (e: Exception) {
-                    AppLog.w(TAG, "Everest 下载失败，仅安装原版 / Everest download failed: ${e.message}")
-                    null
+            when (downloader.state.value.outcome()) {
+                SteamDownloadOutcome.NAVIGATE -> {
+                    val done = downloader.state.value as SteamDownloadState.Done
+                    val modLoaderPath = if (game == SteamGame.CELESTE) {
+                        extra.update { it.copy(importStatus = appContext.getString(R.string.steam_downloading_everest)) }
+                        try {
+                            downloadLatestEverest(dir.parentFile!!)
+                        } catch (e: Exception) {
+                            AppLog.w(TAG, "Everest 下载失败，仅安装原版 / Everest download failed: ${e.message}")
+                            null
+                        }
+                    } else null
+                    val completed = CompletedDownload(done.directory, modLoaderPath, game.displayName)
+                    extra.update { it.copy(importStatus = null, completedDownload = completed) }
+                    AppLog.i(TAG, "Steam download ${game.displayName} complete: ${done.directory} everest=${modLoaderPath != null}")
+                    _effect.emit(SteamUiEffect.NavigateToImport(done.directory, modLoaderPath, game.displayName))
                 }
-            } else null
-            _effect.emit(SteamUiEffect.NavigateToImport(done.directory, modLoaderPath, game.displayName))
+                SteamDownloadOutcome.SHOW_ERROR -> {
+                    val failed = downloader.state.value as SteamDownloadState.Failed
+                    AppLog.e(TAG, "Steam download ${game.displayName} failed: ${failed.message}")
+                }
+                SteamDownloadOutcome.MARK_INTERRUPTED -> {
+                    AppLog.w(TAG, "Steam download ${game.displayName} ended without a terminal state: ${downloader.state.value}")
+                    downloader.failIfIdle(appContext.getString(R.string.steam_download_interrupted))
+                }
+            }
         }
+    }
+
+    /** Reabre a importação de um download já concluído (botão da UI de Done). */
+    fun openCompletedDownload() {
+        val completed = uiState.value.completedDownload ?: return
+        viewModelScope.launch {
+            AppLog.i(TAG, "Reopening completed Steam download: ${completed.directory}")
+            _effect.emit(SteamUiEffect.NavigateToImport(completed.directory, completed.modLoaderPath, completed.gameName))
+        }
+    }
+
+    /** Cancela o download em andamento (botão da UI de Running). */
+    fun cancelDownload() {
+        AppLog.i(TAG, "Steam download cancel requested")
+        downloader.cancel()
     }
 
     fun syncCloud(game: SteamGame, direction: SteamCloudDirection = SteamCloudDirection.AUTO) {

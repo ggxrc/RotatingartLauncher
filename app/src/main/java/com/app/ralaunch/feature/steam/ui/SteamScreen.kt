@@ -43,6 +43,8 @@ fun SteamScreen(
     onGuardCode: (String) -> Unit,
     onGuardCancel: () -> Unit,
     onDownload: (SteamGame) -> Unit,
+    onCancelDownload: () -> Unit = {},
+    onOpenImport: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -54,7 +56,7 @@ fun SteamScreen(
         when (val login = state.login) {
             is SteamLoginState.LoggedIn -> {
                 Text(stringResource(R.string.steam_signed_in_as, login.accountName))
-                SteamDownloadContent(state, onDownload)
+                SteamDownloadContent(state, onDownload, onCancelDownload, onOpenImport)
             }
             is SteamLoginState.Connecting, is SteamLoginState.NeedsGuard -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -82,6 +84,8 @@ fun SteamScreen(
 fun SteamDownloadContent(
     state: SteamUiState,
     onDownload: (SteamGame) -> Unit,
+    onCancelDownload: () -> Unit = {},
+    onOpenImport: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -93,12 +97,33 @@ fun SteamDownloadContent(
         GameDownloadButton(R.string.steam_download_terraria, R.string.steam_download_terraria_hint, !downloading) {
             onDownload(SteamGame.TERRARIA)
         }
-        when (dl) {
-            is SteamDownloadState.Running -> {
+        // Todo estado terminal é visível: Done mostra "concluído" + botão
+        // para abrir a importação (a navegação não depende só do efeito
+        // one-shot); o passo do Everest mostra status em vez de sumir.
+        when {
+            state.completedDownload != null -> {
+                Text(stringResource(R.string.steam_download_done))
+                Button(onClick = onOpenImport, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.steam_open_import))
+                }
+            }
+            state.importStatus != null -> {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text(state.importStatus)
+                }
+            }
+            dl is SteamDownloadState.Running -> {
                 LinearProgressIndicator(progress = { dl.percent }, modifier = Modifier.fillMaxWidth())
                 Text(stringResource(R.string.steam_downloading, (dl.percent * 100).toInt()))
+                if (dl.status.isNotEmpty()) {
+                    Text(dl.status, style = MaterialTheme.typography.bodySmall, color = AppTokens.colors.textSecondary)
+                }
+                OutlinedButton(onClick = onCancelDownload, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.steam_download_cancel))
+                }
             }
-            is SteamDownloadState.Failed ->
+            dl is SteamDownloadState.Failed ->
                 Text(stringResource(R.string.steam_download_failed, dl.message), color = MaterialTheme.colorScheme.error)
             else -> Unit
         }

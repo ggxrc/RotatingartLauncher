@@ -2150,6 +2150,11 @@
     <string name="steam_cloud_sync_game">Sync %1$s saves</string>
     <string name="steam_downloading">Downloading… %1$d%%</string>
     <string name="steam_download_failed">Steam download failed: %1$s</string>
+    <string name="steam_download_done">Download complete.</string>
+    <string name="steam_open_import">Open import</string>
+    <string name="steam_download_cancel">Cancel download</string>
+    <string name="steam_downloading_everest">Downloading Everest…</string>
+    <string name="steam_download_interrupted">Download ended unexpectedly. Try again.</string>
     <string name="steam_login_failed">Steam sign-in failed: %1$s</string>
     <string name="steam_cloud_title">Steam Cloud saves</string>
     <string name="steam_cloud_sync">Sync saves</string>
