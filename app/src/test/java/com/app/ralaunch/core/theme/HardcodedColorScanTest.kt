@@ -29,6 +29,9 @@ class HardcodedColorScanTest {
     private val allowList = mapOf(
         "core/extractor/BmpDecoder.kt" to "0xFF000000 is the opaque alpha mask when decoding BMP pixels",
         "core/extractor/PeReader.kt" to "0x80000000 is the PE resource-directory flag bit",
+        // Loading screen over the game surface: it must stay black/white to
+        // cover the black SDL surface, whatever the app theme is.
+        "feature/game/ui/sdl2/EverestLoadingOverlay.kt" to "Black/White literals are intentional here, not theme colors",
     )
 
     @Test
