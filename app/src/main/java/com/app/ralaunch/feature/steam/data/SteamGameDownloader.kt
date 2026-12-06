@@ -251,8 +251,12 @@ class SteamGameDownloader(private val session: SteamSession) {
                     d.removeListener(listener)
                 }
             } catch (e: CancellationException) {
-                // Cancelamento estruturado nunca é engolido: quem cancelou decide.
-                throw e
+                // Se o watchdog ou o cancelamento do usuário fechou o
+                // downloader, o run termina como falha visível (runFailure
+                // já está setado). Só propaga cancelamento externo — e, nesse
+                // caso, o estado fica como estava, pois a tela está sumindo.
+                if (runFailure == null) throw e
+                AppLog.w(TAG, "Steam download ${game.displayName} ended by watchdog/cancel: $runFailure")
             } catch (e: Exception) {
                 AppLog.e(TAG, "Steam 下载异常 / Steam download error", e)
                 if (runFailure == null) runFailure = e.message ?: e.javaClass.simpleName
