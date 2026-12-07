@@ -1,8 +1,12 @@
 package com.app.ralaunch.feature.main.data
 
+import com.app.ralaunch.core.logging.AppLog
+import com.app.ralaunch.core.logging.contract.Logger
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -12,6 +16,31 @@ class PlaytimeStoreTest {
 
     @get:Rule
     val tempDir = TemporaryFolder()
+
+    // AppLog cai no android.util.Log (stub na JVM) sem logger instalado:
+    // os caminhos de descarte do store logam, então instala um no-op aqui.
+    @Before
+    fun setUp() {
+        AppLog.install(NoOpLogger())
+    }
+
+    @After
+    fun tearDown() {
+        AppLog.reset()
+    }
+
+    private class NoOpLogger : Logger {
+        override fun v(tag: String, message: String): Int = 0
+        override fun v(tag: String, message: String, throwable: Throwable?): Int = 0
+        override fun d(tag: String, message: String): Int = 0
+        override fun d(tag: String, message: String, throwable: Throwable?): Int = 0
+        override fun i(tag: String, message: String): Int = 0
+        override fun i(tag: String, message: String, throwable: Throwable?): Int = 0
+        override fun w(tag: String, message: String): Int = 0
+        override fun w(tag: String, message: String, throwable: Throwable?): Int = 0
+        override fun e(tag: String, message: String): Int = 0
+        override fun e(tag: String, message: String, throwable: Throwable?): Int = 0
+    }
 
     private fun store() = PlaytimeStore(tempDir.root)
 
