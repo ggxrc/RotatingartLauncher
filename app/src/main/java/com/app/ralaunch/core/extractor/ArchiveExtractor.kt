@@ -131,6 +131,19 @@ object ArchiveExtractor {
     }
 
     private fun extractSymlink(targetDir: File, targetFile: File, linkTarget: String) {
+        // O alvo do symlink vem do arquivo: o check isPathSafe cobre o
+        // caminho do link, não o alvo. Alvo absoluto ou com `..` escaparia
+        // do destino (e o fallback de cópia abaixo também o seguiria), então
+        // ignora o entry em vez de criar o link.
+        val canonicalTargetDir = runCatching { targetDir.canonicalPath }.getOrNull()
+        val resolvedTarget = runCatching { File(targetFile.parentFile, linkTarget).canonicalPath }.getOrNull()
+        if (canonicalTargetDir == null || resolvedTarget == null ||
+            (resolvedTarget != canonicalTargetDir && !resolvedTarget.startsWith("$canonicalTargetDir${File.separator}"))
+        ) {
+            AppLog.w(TAG, "Skipping symlink outside target dir: $linkTarget -> $targetFile")
+            return
+        }
+
         targetFile.parentFile?.takeIf { !it.exists() }?.mkdirs()
         if (targetFile.exists()) {
             FileUtils.deleteFileWithinRoot(targetFile, targetDir)
