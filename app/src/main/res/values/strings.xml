@@ -274,6 +274,9 @@
     <string name="patch_status_changed">Patch status updated</string>
     <string name="patch_status_changed_message">%1$s - %2$s: %3$s</string>
     <string name="game_list_title">Game list</string>
+    <string name="playtime_hours_minutes">%1$dh %2$dmin</string>
+    <string name="playtime_minutes">%1$dmin</string>
+    <string name="playtime_summary">Played %1$s · Last played %2$s</string>
     <string name="patch_list_title">Patch list</string>
     <string name="no_game_selected">Please select a game first</string>
     <string name="no_patches_for_game">No patches available for this game</string>

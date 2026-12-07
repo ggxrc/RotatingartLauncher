@@ -24,6 +24,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.res.stringResource
+import com.app.ralaunch.R
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -127,6 +129,23 @@ fun GameDetailPanel(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+
+            // Tempo de jogo (só aparece depois da primeira sessão registrada)
+            if (game.totalPlaytimeMs > 0 && game.lastPlayedAtMs != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(
+                        R.string.playtime_summary,
+                        formatPlaytime(game.totalPlaytimeMs),
+                        formatLastPlayed(game.lastPlayedAtMs)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = AppTokens.colors.textMuted,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         
         Spacer(modifier = Modifier.height(12.dp))
@@ -194,6 +213,23 @@ fun GameDetailPanel(
     } // End of outer Box
 }
 
+
+/** "3h 12min" ou "45min" (mínimo 1min quando há tempo registrado). */
+@Composable
+private fun formatPlaytime(totalMs: Long): String {
+    val minutes = (totalMs / 60_000L).coerceAtLeast(1L)
+    return if (minutes < 60) stringResource(R.string.playtime_minutes, minutes)
+    else stringResource(R.string.playtime_hours_minutes, minutes / 60, minutes % 60)
+}
+
+/** Data da última sessão no locale do aparelho ("5 de dez. de 2026" em pt-BR). */
+@Composable
+private fun formatLastPlayed(lastPlayedAtMs: Long): String {
+    return remember(lastPlayedAtMs) {
+        java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM)
+            .format(java.util.Date(lastPlayedAtMs))
+    }
+}
 
 /** 启动按钮 */
 @Composable

@@ -17,9 +17,11 @@ import com.app.ralaunch.core.navigation.Screen
 import com.app.ralaunch.feature.installer.GameDefinition
 import com.app.ralaunch.core.model.GameItem
 import com.app.ralaunch.core.model.GameEngine
+import com.app.ralaunch.core.model.GameItemUi
 import com.app.ralaunch.core.model.applyFromUiModel
 import com.app.ralaunch.core.model.toUiModels
 import com.app.ralaunch.feature.announcement.AnnouncementRepositoryService
+import com.app.ralaunch.feature.main.data.PlaytimeStore
 import com.app.ralaunch.feature.main.contracts.AppUpdateUiModel
 import com.app.ralaunch.feature.main.contracts.ForceAnnouncementUiModel
 import com.app.ralaunch.feature.main.contracts.MainUiEffect
@@ -54,7 +56,8 @@ class MainViewModel(
     private val announcementRepositoryService: AnnouncementRepositoryService,
     private val launcherUpdateChecker: LauncherUpdateChecker,
     private val steamAutoSync: SteamAutoSyncCoordinator,
-    private val steamGameUpdater: SteamGameUpdater
+    private val steamGameUpdater: SteamGameUpdater,
+    private val playtimeStore: PlaytimeStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MainUiState())
@@ -109,6 +112,7 @@ class MainViewModel(
                 _uiState.update { it.copy(isVideoPlaying = true) }
                 checkAppUpdate(force = false)
                 consumePendingSteamSync()
+                finishPlaytimeSession()
             }
             is MainUiEvent.AppPaused -> _uiState.update { it.copy(isVideoPlaying = false) }
             is MainUiEvent.AnnouncementTabOpened -> markAnnouncementsAsRead()
@@ -126,7 +130,7 @@ class MainViewModel(
                     gameItemsMap[game.id] = game
                 }
 
-                val uiGames = distinctGames.toUiModels()
+                val uiGames = distinctGames.toUiModels().withPlaytime(playtimeStore.snapshot())
                 _uiState.update { state ->
                     val selectedGameId = state.selectedGame?.id
                     val pendingDeletionId = state.gamePendingDeletion?.id
@@ -524,10 +528,45 @@ class MainViewModel(
                 return@launch
             }
             if (steamGame != null) steamAutoSync.announcePlaying(steamGame)
+            // Tempo de jogo: a sessão termina quando o launcher voltar ao foreground
+            // (AppResumed -> finishPlaytimeSession); falha aqui nunca bloqueia o jogo.
+            runCatching { playtimeStore.beginSession(game.id) }
+                .onFailure { AppLog.w("MainViewModel", "Failed to start playtime session", it) }
             if (SettingsAccess.isKillLauncherUIAfterLaunch) {
                 emitEffect(MainUiEffect.ExitLauncher)
             }
         }
+    }
+
+    /** Fecha a sessão de jogo em curso (se houver) e atualiza os totais na UI. */
+    private fun finishPlaytimeSession() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val finished = runCatching { playtimeStore.endSession() }
+                .onFailure { AppLog.w("MainViewModel", "Failed to finish playtime session", it) }
+                .getOrNull() ?: return@launch
+            AppLog.i(
+                "MainViewModel",
+                "Playtime: ${finished.gameId} total=${finished.entry.totalMs}ms " +
+                    "sessions=${finished.entry.sessions}"
+            )
+            val games = _uiState.value.games.withPlaytime(playtimeStore.snapshot())
+            _uiState.update { state ->
+                state.copy(
+                    games = games,
+                    selectedGame = state.selectedGame?.let { selected ->
+                        games.find { it.id == selected.id }
+                    }
+                )
+            }
+        }
+    }
+
+    /** Aplica o tempo de jogo acumulado aos modelos de UI. */
+    private fun List<GameItemUi>.withPlaytime(
+        snapshot: Map<String, PlaytimeStore.Entry>
+    ): List<GameItemUi> = map { ui ->
+        val entry = snapshot[ui.id] ?: return@map ui
+        ui.copy(totalPlaytimeMs = entry.totalMs, lastPlayedAtMs = entry.lastPlayedAtMs)
     }
 
     private fun openAnnouncementScreen() {

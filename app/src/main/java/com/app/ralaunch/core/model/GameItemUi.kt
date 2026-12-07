@@ -16,7 +16,11 @@ data class GameItemUi(
     val modLoaderEnabled: Boolean = true,
     val rendererOverride: String? = null,
     val dotNetRuntimeVersionOverride: String? = null,
-    val launchEngine: GameEngine = GameEngine.MANAGED
+    val launchEngine: GameEngine = GameEngine.MANAGED,
+    /** Tempo de jogo total acumulado (ms), registrado localmente pelo PlaytimeStore. */
+    val totalPlaytimeMs: Long = 0L,
+    /** Fim da última sessão registrada (epoch ms), ou null quando nunca jogou. */
+    val lastPlayedAtMs: Long? = null
 ) {
     /**
      * @deprecated Use `id` instead. This alias will be removed in a future version.

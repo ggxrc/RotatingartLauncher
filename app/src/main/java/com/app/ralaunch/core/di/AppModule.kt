@@ -218,6 +218,8 @@ val appModule = module {
 
     single { com.app.ralaunch.feature.steam.data.SteamGameUpdater(get(), get()) }
 
+    single { com.app.ralaunch.feature.main.data.PlaytimeStore(androidContext().filesDir) }
+
     // Olympus (Celeste/Everest mod manager)
     single { OlympusApiClient() }
 
@@ -264,7 +266,8 @@ val appModule = module {
             announcementRepositoryService = get(),
             launcherUpdateChecker = get(),
             steamAutoSync = get(),
-            steamGameUpdater = get()
+            steamGameUpdater = get(),
+            playtimeStore = get()
         )
     }
 
