@@ -265,6 +265,11 @@ class OlympusApiClient {
     private fun open(url: String): HttpURLConnection {
         var current = url
         repeat(8) {
+            // O zip do Everest vira patch executável: nunca aceitar downgrade
+            // para http, nem na URL inicial nem em nenhum redirect.
+            if (URL(current).protocol != "https") {
+                throw IOException("Refusing non-HTTPS URL: $current")
+            }
             val connection = (URL(current).openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = CONNECT_TIMEOUT_MS
