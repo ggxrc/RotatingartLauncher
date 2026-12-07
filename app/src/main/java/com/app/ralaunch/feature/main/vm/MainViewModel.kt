@@ -540,8 +540,12 @@ class MainViewModel(
 
     /** Fecha a sessão de jogo em curso (se houver) e atualiza os totais na UI. */
     private fun finishPlaytimeSession() {
+        // O instante é capturado na Main, antes do IO: só fecha sessões
+        // iniciadas antes do resume — se o usuário lançar outro jogo antes
+        // do IO rodar, a sessão nova não é consumida por engano.
+        val resumeStartedAtMs = System.currentTimeMillis()
         viewModelScope.launch(Dispatchers.IO) {
-            val finished = runCatching { playtimeStore.endSession() }
+            val finished = runCatching { playtimeStore.endSession(startedBeforeMs = resumeStartedAtMs) }
                 .onFailure { AppLog.w("MainViewModel", "Failed to finish playtime session", it) }
                 .getOrNull() ?: return@launch
             AppLog.i(

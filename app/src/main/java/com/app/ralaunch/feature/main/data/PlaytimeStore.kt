@@ -44,25 +44,51 @@ class PlaytimeStore(private val filesDir: File) {
     private val storeFile: File get() = File(filesDir, STORE_FILE_NAME)
     private val sessionFile: File get() = File(filesDir, SESSION_FILE_NAME)
 
+    /**
+     * beginSession roda na Main e endSession em Dispatchers.IO: sem essa
+     * trava, um endSession poderia ler o marcador de uma sessão nova e
+     * apagá-lo no meio da escrita do beginSession.
+     */
+    private val sessionLock = Any()
+
     /** Marca o início de uma sessão. Uma sessão anterior pendente é descartada. */
     fun beginSession(gameId: String, startedAtMs: Long = System.currentTimeMillis()) {
         if (gameId.isBlank() || startedAtMs < 0) return
-        runCatching {
-            writeAtomically(sessionFile, json.encodeToString(SessionMarker(gameId, startedAtMs)))
-        }.onFailure { AppLog.w(TAG, "Failed to start playtime session", it) }
+        synchronized(sessionLock) {
+            runCatching {
+                writeAtomically(sessionFile, json.encodeToString(SessionMarker(gameId, startedAtMs)))
+            }.onFailure { AppLog.w(TAG, "Failed to start playtime session", it) }
+        }
     }
 
     /**
      * Fecha a sessão em curso e acumula o tempo no total do jogo.
      * Retorna a sessão registrada, ou null quando não havia sessão, ela era
      * inválida (duração <= 0 ou acima de 24h) ou a escrita falhou.
+     *
+     * [startedBeforeMs] limita o fechamento às sessões iniciadas antes
+     * desse instante: o AppResumed dispara o fechamento em IO e o usuário
+     * pode lançar outro jogo antes dele rodar — sem o corte, a sessão nova
+     * seria consumida como se tivesse terminado, com duração ~0. Sessão mais
+     * nova que o corte é deixada intacta para o próximo fechamento.
      */
-    fun endSession(endedAtMs: Long = System.currentTimeMillis()): FinishedSession? {
+    fun endSession(
+        endedAtMs: Long = System.currentTimeMillis(),
+        startedBeforeMs: Long = Long.MAX_VALUE
+    ): FinishedSession? {
+        synchronized(sessionLock) {
+            return endSessionLocked(endedAtMs, startedBeforeMs)
+        }
+    }
+
+    private fun endSessionLocked(endedAtMs: Long, startedBeforeMs: Long): FinishedSession? {
         if (!sessionFile.isFile) return null
         val session = readSession()
         // Consome de uma vez: uma sessão nunca é registrada duas vezes.
+        // Sessão mais nova que o corte não é tocada (nem apagada).
+        val (gameId, startedAtMs) = session ?: run { sessionFile.delete(); return null }
+        if (startedAtMs >= startedBeforeMs) return null
         sessionFile.delete()
-        val (gameId, startedAtMs) = session ?: return null
         val durationMs = endedAtMs - startedAtMs
         if (gameId.isBlank() || durationMs <= 0 || durationMs > MAX_SESSION_MS) {
             AppLog.w(TAG, "Discarding playtime session for $gameId (durationMs=$durationMs)")

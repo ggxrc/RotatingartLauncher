@@ -162,4 +162,19 @@ class PlaytimeStoreTest {
         playtime.beginSession("celeste_a1b2c3d4", startedAtMs = 0L)
         assertEquals(60_000L, playtime.endSession(endedAtMs = 60_000L)?.entry?.totalMs)
     }
+
+    @Test
+    fun `endSession ignores session started after the cutoff`() {
+        // O AppResumed dispara o fechamento em IO; se o usuário lançar outro
+        // jogo antes dele rodar, a sessão nova não pode ser consumida.
+        val playtime = store()
+        playtime.beginSession("celeste_a1b2c3d4", startedAtMs = 1_000L)
+
+        assertNull(playtime.endSession(endedAtMs = 2_000L, startedBeforeMs = 500L))
+
+        // A sessão sobreviveu intacta e fecha normalmente depois.
+        val finished = playtime.endSession(endedAtMs = 1_000L + 60_000L)
+        assertEquals("celeste_a1b2c3d4", finished?.gameId)
+        assertEquals(60_000L, finished?.entry?.totalMs)
+    }
 }
