@@ -1,7 +1,9 @@
 package com.app.ralaunch.feature.main.data
 
 import com.app.ralaunch.core.logging.AppLog
-import org.json.JSONObject
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
@@ -9,6 +11,10 @@ import java.io.File
  * última sessão e nº de sessões, em `playtime.json` (JSON, como o resto do
  * app). A sessão em curso fica em `playtime_session.json` até o launcher
  * voltar ao foreground — sobrevive se o launcher morrer depois do launch.
+ *
+ * Usa kotlinx.serialization como o resto da persistência do app
+ * (GameRepository/Settings): org.json do android.jar é stub na JVM e
+ * quebra os testes unitários.
  *
  * Tudo aqui é fail-open: qualquer erro de IO/JSON só loga e devolve vazio,
  * nunca quebra a lista de jogos nem o launch.
@@ -21,8 +27,19 @@ import java.io.File
  */
 class PlaytimeStore(private val filesDir: File) {
 
-    data class Entry(val totalMs: Long, val lastPlayedAtMs: Long, val sessions: Int)
+    @Serializable
+    data class Entry(
+        val totalMs: Long = 0L,
+        val lastPlayedAtMs: Long = 0L,
+        val sessions: Int = 0
+    )
+
     data class FinishedSession(val gameId: String, val entry: Entry)
+
+    @Serializable
+    private data class SessionMarker(val gameId: String = "", val startedAtMs: Long = -1L)
+
+    private val json = Json { ignoreUnknownKeys = true }
 
     private val storeFile: File get() = File(filesDir, STORE_FILE_NAME)
     private val sessionFile: File get() = File(filesDir, SESSION_FILE_NAME)
@@ -31,10 +48,7 @@ class PlaytimeStore(private val filesDir: File) {
     fun beginSession(gameId: String, startedAtMs: Long = System.currentTimeMillis()) {
         if (gameId.isBlank() || startedAtMs < 0) return
         runCatching {
-            val json = JSONObject()
-                .put("gameId", gameId)
-                .put("startedAtMs", startedAtMs)
-            writeAtomically(sessionFile, json.toString())
+            writeAtomically(sessionFile, json.encodeToString(SessionMarker(gameId, startedAtMs)))
         }.onFailure { AppLog.w(TAG, "Failed to start playtime session", it) }
     }
 
@@ -71,18 +85,8 @@ class PlaytimeStore(private val filesDir: File) {
         val file = storeFile
         if (!file.isFile) return emptyMap()
         return runCatching {
-            val json = JSONObject(file.readText(Charsets.UTF_8))
-            buildMap {
-                for (gameId in json.keys()) {
-                    val entryJson = json.optJSONObject(gameId) ?: continue
-                    val entry = Entry(
-                        totalMs = entryJson.optLong("totalMs", 0L),
-                        lastPlayedAtMs = entryJson.optLong("lastPlayedAtMs", 0L),
-                        sessions = entryJson.optInt("sessions", 0)
-                    )
-                    if (entry.totalMs > 0 && entry.lastPlayedAtMs > 0) put(gameId, entry)
-                }
-            }
+            json.decodeFromString<Map<String, Entry>>(file.readText(Charsets.UTF_8))
+                .filterValues { it.totalMs > 0 && it.lastPlayedAtMs > 0 }
         }.onFailure { AppLog.w(TAG, "Discarding unreadable playtime store", it) }
             .getOrDefault(emptyMap())
     }
@@ -93,25 +97,16 @@ class PlaytimeStore(private val filesDir: File) {
         val file = sessionFile
         if (!file.isFile) return null
         return runCatching {
-            val json = JSONObject(file.readText(Charsets.UTF_8))
-            json.optString("gameId") to json.optLong("startedAtMs", -1L)
+            json.decodeFromString<SessionMarker>(file.readText(Charsets.UTF_8))
+                .let { it.gameId to it.startedAtMs }
         }.onFailure { AppLog.w(TAG, "Discarding unreadable playtime session", it) }
             .getOrNull()
     }
 
     private fun writeStore(store: Map<String, Entry>): Boolean {
-        val json = JSONObject()
-        for ((gameId, entry) in store) {
-            json.put(
-                gameId,
-                JSONObject()
-                    .put("totalMs", entry.totalMs)
-                    .put("lastPlayedAtMs", entry.lastPlayedAtMs)
-                    .put("sessions", entry.sessions)
-            )
-        }
-        return runCatching { writeAtomically(storeFile, json.toString()) }
-            .onFailure { AppLog.w(TAG, "Failed to write playtime store", it) }
+        return runCatching {
+            writeAtomically(storeFile, json.encodeToString(store))
+        }.onFailure { AppLog.w(TAG, "Failed to write playtime store", it) }
             .isSuccess
     }
 
