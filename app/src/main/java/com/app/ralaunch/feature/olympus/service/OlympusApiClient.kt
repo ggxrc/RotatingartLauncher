@@ -55,7 +55,9 @@ class OlympusApiClient {
     suspend fun fetchEverestVersions(): List<EverestVersion> = withContext(Dispatchers.IO) {
         val base = runCatching { getText(EVEREST_UPDATER_URL).trim() }
             .getOrNull()
-            ?.takeIf { it.startsWith("http") }
+            // Só aceita base https: uma base http cairia no open() e quebraria
+            // a listagem inteira, em vez de usar o fallback https abaixo.
+            ?.takeIf { it.startsWith("https://") }
             ?: EVEREST_VERSIONS_FALLBACK
         val separator = if (base.contains('?')) "&" else "?"
         val body = getText("$base${separator}supportsNativeBuilds=true")
