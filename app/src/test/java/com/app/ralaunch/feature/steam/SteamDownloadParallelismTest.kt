@@ -8,9 +8,11 @@ class SteamDownloadParallelismTest {
 
     @Test
     fun `512MB heap stays well below the parallelism that OOMed`() {
-        // Terraria download OOMed on a 512MB largeHeap with 24/8/4.
+        // Terraria download OOMed on a 512MB largeHeap with 24/8/4,
+        // and again with 4/4/2 (2026-12-13): pipeline buffers retained
+        // between stages need real headroom on small heaps.
         val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = 512L * 1024 * 1024)
-        assertEquals(SteamDownloadParallelism(4, 4, 2), p)
+        assertEquals(SteamDownloadParallelism(2, 2, 1), p)
     }
 
     @Test
