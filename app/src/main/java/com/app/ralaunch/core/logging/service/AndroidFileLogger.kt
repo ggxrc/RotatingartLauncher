@@ -87,7 +87,7 @@ class AndroidFileLogger(
 
     fun writeRawLine(line: String, level: LogLevel = LogLevel.INFO) {
         synchronized(lock) { writer }?.enqueue(
-            line = line,
+            line = line.capLength(),
             priority = level.fileWritePriority
         )
     }
@@ -232,7 +232,7 @@ class AndroidFileLogger(
         }
 
         synchronized(lock) { writer }?.enqueue(
-            line = formattedLine,
+            line = formattedLine.capLength(),
             priority = level.fileWritePriority
         )
     }
@@ -242,6 +242,9 @@ class AndroidFileLogger(
     private fun formatTimestamp(): String = synchronized(timestampFormat) {
         timestampFormat.format(Date())
     }
+
+    private fun String.capLength(): String =
+        if (length > MAX_LINE_CHARS) substring(0, MAX_LINE_CHARS) + "…" else this
 
     private fun formatDroppedLine(droppedCount: Int): String =
         "[${formatTimestamp()}] [W] [$TAG] Dropped $droppedCount log lines because the async log queue was full"
@@ -261,7 +264,13 @@ class AndroidFileLogger(
 
     companion object {
         private const val TAG = "AndroidFileLogger"
-        private const val DEFAULT_QUEUE_CAPACITY = 2048
+
+        // Bounded retention: at 2048 queued lines a log flood during a
+        // Steam download held megabytes of strings per writer and the
+        // heap died formatting more (2026-12-13). 512 is plenty; excess
+        // is dropped with a marker instead of retained.
+        private const val DEFAULT_QUEUE_CAPACITY = 512
+        private const val MAX_LINE_CHARS = 4096
         private const val FLUSH_INTERVAL_MS = 500L
     }
 

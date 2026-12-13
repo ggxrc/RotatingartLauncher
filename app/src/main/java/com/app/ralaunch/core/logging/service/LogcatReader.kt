@@ -79,6 +79,14 @@ class LogcatReader(
         if (line.isEmpty() || line.startsWith("---------")) return
 
         val parsed = parseLine(line) ?: return
+        // First-party tags already land in the app log file directly via
+        // AppLog; reading them back from logcat only doubles the volume.
+        // During a Steam download the JavaSteam listener alone flooded
+        // this reader until the heap died formatting lines (2026-12-13,
+        // OOM at ParsedLogLine.format with the 1/1/1 download pipeline).
+        if (parsed.tag in FIRST_PARTY_TAGS) return
+        // Verbose/debug from the whole process is churn, not diagnostics.
+        if (parsed.level == "V" || parsed.level == "D") return
         if (isCompatibilityNoise(parsed.tag, parsed.message)) return
         // Framework tags can carry the only explanation for a crash or renderer failure.
         if (parsed.level !in setOf("W", "E", "F", "A") && shouldFilterTag(parsed.tag)) return
@@ -126,6 +134,14 @@ class LogcatReader(
     companion object {
         private const val TAG = "LogcatReader"
 
+        /** Cap on the message kept per line; logcat lines can be ~4KB. */
+        internal const val MAX_MESSAGE_CHARS = 1024
+
+        private val FIRST_PARTY_TAGS = setOf(
+            "JavaSteam", "SteamSession", "SteamGameDownloader",
+            "AndroidFileLogger", "LogcatReader"
+        )
+
         internal fun isCompatibilityNoise(tag: String, message: String): Boolean = when (tag) {
             "BLASTBufferQueue" -> message.contains("Faking releaseBufferCallback from transactionCompleteCallback")
             "AccessibilityNodeInfo" -> message.trim() == "getSpanTextList mText is not instanceof Spanned"
@@ -169,7 +185,12 @@ class LogcatReader(
                 pid != null -> " [$pid]"
                 else -> ""
             }
-            return "[$timestamp] [$level] [$tag]$processInfo $message"
+            val capped = if (message.length > MAX_MESSAGE_CHARS) {
+                message.substring(0, MAX_MESSAGE_CHARS) + "…"
+            } else {
+                message
+            }
+            return "[$timestamp] [$level] [$tag]$processInfo $capped"
         }
     }
 }

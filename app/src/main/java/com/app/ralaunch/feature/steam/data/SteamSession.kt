@@ -438,9 +438,12 @@ class SteamSession(
 
             // Sem isto, erro interno do JavaSteam (transporte, handshake) some sem rastro:
             // foi assim que o disconnect do WebSocket ficou invisível no logcat.
+            // onLog fica em debug sem stack: em INFO com throwable, o volume
+            // durante um download enchia o heap via AppLog + LogcatReader
+            // (OOM 2026-12-13, mesmo com pipeline de download serializado).
             LogManager.addListener(object : LogListener {
                 override fun onLog(clazz: Class<*>, message: String?, throwable: Throwable?) {
-                    AppLog.i("JavaSteam", "[${clazz.simpleName}] $message", throwable)
+                    AppLog.d("JavaSteam", "[${clazz.simpleName}] $message")
                 }
 
                 override fun onError(clazz: Class<*>, message: String?, throwable: Throwable?) {

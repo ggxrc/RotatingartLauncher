@@ -112,6 +112,47 @@ class LogcatReaderTest {
     }
 
     @Test
+    fun processLogLineDropsFirstPartyAndDebugLines() {
+        val dir = Files.createTempDirectory("ralaunch-logcat-firstparty").toFile()
+        try {
+            val fileLogger = AndroidFileLogger(
+                fileNameProvider = { "logcat.log" },
+                emitToAndroidLog = false
+            )
+            fileLogger.configure(dir, enabled = true)
+            val reader = LogcatReader(RecordingLogger(), fileLogger)
+
+            // Already in the app log file via AppLog; re-reading them from
+            // logcat doubled the volume and OOMed downloads (2026-12-13).
+            reader.processLogLine("04-25 12:00:00.000 I/JavaSteam( 123): chunk ok")
+            reader.processLogLine("04-25 12:00:00.000 D/SomeTag( 123): debug noise")
+            reader.processLogLine("04-25 12:00:00.000 V/SomeTag( 123): verbose noise")
+            assertTrue(fileLogger.drainForTest())
+
+            assertTrue(fileLogger.currentLogFile()?.readText().orEmpty().isEmpty())
+            fileLogger.close()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun formatCapsLongMessages() {
+        val line = LogcatReader.ParsedLogLine(
+            timestamp = "04-25 12:00:00.000",
+            pid = 123,
+            tid = null,
+            level = "I",
+            tag = "SomeTag",
+            message = "x".repeat(5000)
+        )
+
+        val formatted = line.format()
+        assertTrue(formatted.length < 1200)
+        assertTrue(formatted.endsWith("…"))
+    }
+
+    @Test
     fun buildCommandUsesVerbosePriorityWhenRequested() {
         val reader = LogcatReader(RecordingLogger(), disabledFileLogger())
 
