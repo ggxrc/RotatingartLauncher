@@ -229,12 +229,18 @@ class SteamGameDownloader(private val session: SteamSession) {
                 }
             }
             try {
-                // Os defaults (8 downloads, 1 escritor de arquivo) deixam o download lento: o destino é
-                // armazenamento compartilhado (FUSE), onde a escrita serial vira o gargalo.
-                val cores = Runtime.getRuntime().availableProcessors().coerceIn(2, 8)
+                // Paralelismo limitado pelo heap: com 24 downloads + 8 descompressões o
+                // download do Terraria estourou o heap de 512MB do aparelho (OOM no
+                // VZipUtil, chunks baixados esperando descompressão/escrita no FUSE).
+                // Ver SteamDownloadParallelism.
+                val parallelism = SteamDownloadParallelism.forDevice(
+                    cores = Runtime.getRuntime().availableProcessors(),
+                    maxHeapBytes = Runtime.getRuntime().maxMemory()
+                )
+                AppLog.i(TAG, "Steam download parallelism: $parallelism")
                 DepotDownloader(
                     client, session.licenses, false, false,
-                    MAX_DOWNLOADS, cores, MAX_FILE_WRITES
+                    parallelism.maxDownloads, parallelism.maxDecompress, parallelism.maxFileWrites
                 ).use { d ->
                     dd = d
                     d.addListener(listener)
@@ -261,6 +267,11 @@ class SteamGameDownloader(private val session: SteamSession) {
                 // caso, o estado fica como estava, pois a tela está sumindo.
                 if (runFailure == null) throw e
                 AppLog.w(TAG, "Steam download ${game.displayName} ended by watchdog/cancel: $runFailure")
+            } catch (e: OutOfMemoryError) {
+                // OOM não pode matar o processo em silêncio: fecha o downloader
+                // (o use{} acima) e devolve falha visível, retomável depois.
+                AppLog.e(TAG, "Steam download out of memory", e)
+                if (runFailure == null) runFailure = OOM_MESSAGE
             } catch (e: Exception) {
                 AppLog.e(TAG, "Steam 下载异常 / Steam download error", e)
                 if (runFailure == null) runFailure = e.message ?: e.javaClass.simpleName
@@ -275,10 +286,44 @@ class SteamGameDownloader(private val session: SteamSession) {
 
     private companion object {
         const val TAG = "SteamGameDownloader"
-        const val MAX_DOWNLOADS = 24
-        const val MAX_FILE_WRITES = 4
         const val CANCELLED_MESSAGE = "Download cancelado"
+        const val OOM_MESSAGE =
+            "Download ran out of memory. Close other apps and try again; progress already downloaded is kept."
         const val STALL_MESSAGE =
             "Download stalled with no progress for 2 minutes. Check your connection and try again."
+    }
+}
+
+/**
+ * Paralelismo do pipeline de chunks do DepotDownloader (download →
+ * descompressão → escrita), limitado pelo heap do aparelho.
+ *
+ * Evidência (2026-12-13, Terraria depot 105602, heap largeHeap de
+ * 512MB): com 24 downloads + 8 descompressões + 4 escritas, o heap
+ * encheu em menos de um minuto — chunks baixados (~1MB cada) esperando
+ * descompressão LZMA (janela VZip de 8MB por thread) e escrita em
+ * armazenamento compartilhado (FUSE) — e o processo morreu com
+ * OutOfMemoryError no VZipUtil.decompress. Os defaults do JavaSteam
+ * são 8/8/1; aqui ficamos abaixo disso em heap pequeno, porque
+ * completar devagar vale mais que estourar rápido. O parcial é
+ * retomável: reexecutar no mesmo diretório baixa só o que falta.
+ */
+internal data class SteamDownloadParallelism(
+    val maxDownloads: Int,
+    val maxDecompress: Int,
+    val maxFileWrites: Int
+) {
+    companion object {
+        fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism {
+            val safeCores = cores.coerceIn(2, 8)
+            return when {
+                maxHeapBytes <= 512L * 1024 * 1024 ->
+                    SteamDownloadParallelism(4, minOf(safeCores, 4), 2)
+                maxHeapBytes <= 1024L * 1024 * 1024 ->
+                    SteamDownloadParallelism(8, minOf(safeCores, 6), 2)
+                else ->
+                    SteamDownloadParallelism(16, safeCores, 4)
+            }
+        }
     }
 }
