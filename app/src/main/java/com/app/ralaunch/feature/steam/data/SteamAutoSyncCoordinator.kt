@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Environment
 import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.core.platform.runtime.GameLauncher
+import com.app.ralaunch.feature.main.data.PlaytimeStore
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
 import com.app.ralaunch.feature.steam.model.SteamGame
@@ -34,7 +35,8 @@ import java.io.File
 class SteamAutoSyncCoordinator(
     context: Context,
     private val session: SteamSession,
-    private val tokenStore: SteamTokenStore
+    private val tokenStore: SteamTokenStore,
+    private val playtimeStore: PlaytimeStore
 ) {
     private val appContext = context.applicationContext
     private val syncMutex = Mutex()
@@ -74,9 +76,35 @@ class SteamAutoSyncCoordinator(
                 saveRoot = saveRoot(game),
                 stateFile = File(appContext.filesDir, cloudStateFileName(game))
             )
-            withTimeoutOrNull(timeoutMs) { sync.sync(direction) }
+            val result = withTimeoutOrNull(timeoutMs) { sync.sync(direction) }
                 ?: SteamCloudResult.Failed("Steam sync timed out")
+            // Tempo de jogo da conta desce junto com os saves; fail-open,
+            // nunca muda o resultado do sync de saves.
+            syncSteamPlaytime()
+            result
         }
+    }
+
+    /**
+     * Puxa o playtime_forever da conta e grava nos jogos mapeados.
+     * Best-effort: qualquer falha só loga.
+     */
+    private suspend fun syncSteamPlaytime() {
+        if (!session.isLoggedIn) return
+        runCatching {
+            val playtime = withTimeoutOrNull(PLAYTIME_SYNC_TIMEOUT_MS) {
+                session.fetchSteamPlaytime()
+            } ?: return
+            var updated = 0
+            for (game in SteamGame.entries) {
+                val steam = playtime[game.appId] ?: continue
+                for (gameId in gameIdsForSteamGame(game)) {
+                    playtimeStore.updateSteamPlaytime(gameId, steam.totalMs, steam.lastPlayedAtMs)
+                    updated++
+                }
+            }
+            if (updated > 0) AppLog.i(TAG, "Steam playtime sincronizado ($updated jogos)")
+        }.onFailure { AppLog.w(TAG, "Steam playtime sync failed: ${it.message}") }
     }
 
     /** Anuncia "jogando [game]" se a sessão estiver ativa; best-effort. */
@@ -178,12 +206,19 @@ class SteamAutoSyncCoordinator(
         private const val GAME_PROCESS_SUFFIX = ":game"
         const val RESUME_TIMEOUT_MS = 15_000L
         const val SYNC_TIMEOUT_MS = 60_000L
+        const val PLAYTIME_SYNC_TIMEOUT_MS = 35_000L
 
         /** Mapeia o `gameId` da biblioteca para o jogo Steam, se houver. */
         fun steamGameForGameId(gameId: String?): SteamGame? = when (gameId) {
             "Celeste", "Everest" -> SteamGame.CELESTE
             "Terraria" -> SteamGame.TERRARIA
             else -> null
+        }
+
+        /** Inverso de [steamGameForGameId]: ids da biblioteca de cada jogo Steam. */
+        fun gameIdsForSteamGame(game: SteamGame): List<String> = when (game) {
+            SteamGame.CELESTE -> listOf("Celeste", "Everest")
+            SteamGame.TERRARIA -> listOf("Terraria")
         }
 
         /** Lê o jogo da pendência persistida; null para conteúdo inválido/ausente. */

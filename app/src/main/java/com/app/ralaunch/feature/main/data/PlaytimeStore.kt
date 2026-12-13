@@ -7,10 +7,15 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 /**
- * Tempo de jogo por jogo, só local (sem rede, sem Steam): total acumulado,
- * última sessão e nº de sessões, em `playtime.json` (JSON, como o resto do
- * app). A sessão em curso fica em `playtime_session.json` até o launcher
+ * Tempo de jogo por jogo: total local acumulado, última sessão e nº de
+ * sessões, mais o total vindo da Steam (playtime_forever) quando a conta
+ * está conectada — tudo em `playtime.json` (JSON, como o resto do app).
+ * A sessão em curso fica em `playtime_session.json` até o launcher
  * voltar ao foreground — sobrevive se o launcher morrer depois do launch.
+ *
+ * O número exibido é o maior entre local e Steam: a presença do RAL também
+ * alimenta o contador da Steam, então somar os dois contaria as sessões do
+ * Android em dobro.
  *
  * Usa kotlinx.serialization como o resto da persistência do app
  * (GameRepository/Settings): org.json do android.jar é stub na JVM e
@@ -31,8 +36,14 @@ class PlaytimeStore(private val filesDir: File) {
     data class Entry(
         val totalMs: Long = 0L,
         val lastPlayedAtMs: Long = 0L,
-        val sessions: Int = 0
-    )
+        val sessions: Int = 0,
+        /** Total da conta Steam (playtime_forever), sincronizado junto com os saves. */
+        val steamTotalMs: Long = 0L,
+        val steamLastPlayedAtMs: Long = 0L
+    ) {
+        val displayedTotalMs: Long get() = maxOf(totalMs, steamTotalMs)
+        val displayedLastPlayedAtMs: Long get() = maxOf(lastPlayedAtMs, steamLastPlayedAtMs)
+    }
 
     data class FinishedSession(val gameId: String, val entry: Entry)
 
@@ -94,9 +105,9 @@ class PlaytimeStore(private val filesDir: File) {
             AppLog.w(TAG, "Discarding playtime session for $gameId (durationMs=$durationMs)")
             return null
         }
-        val store = snapshot().toMutableMap()
+        val store = loadStore().toMutableMap()
         val previous = store[gameId]
-        val entry = Entry(
+        val entry = (previous ?: Entry()).copy(
             totalMs = (previous?.totalMs ?: 0L) + durationMs,
             lastPlayedAtMs = endedAtMs,
             sessions = (previous?.sessions ?: 0) + 1
@@ -107,12 +118,34 @@ class PlaytimeStore(private val filesDir: File) {
 
     fun entryFor(gameId: String): Entry? = snapshot()[gameId]
 
-    fun snapshot(): Map<String, Entry> {
+    /**
+     * Grava o total vindo da Steam para [gameId]. Nunca diminui: uma resposta
+     * velha/atrasada não pode apagar tempo já sincronizado.
+     */
+    fun updateSteamPlaytime(gameId: String, steamTotalMs: Long, steamLastPlayedAtMs: Long) {
+        if (gameId.isBlank() || steamTotalMs < 0) return
+        synchronized(sessionLock) {
+            val store = loadStore().toMutableMap()
+            val previous = store[gameId] ?: Entry()
+            val updated = previous.copy(
+                steamTotalMs = maxOf(previous.steamTotalMs, steamTotalMs),
+                steamLastPlayedAtMs = maxOf(previous.steamLastPlayedAtMs, steamLastPlayedAtMs)
+            )
+            if (updated == previous) return
+            store[gameId] = updated
+            writeStore(store)
+        }
+    }
+
+    fun snapshot(): Map<String, Entry> =
+        loadStore().filterValues { it.displayedTotalMs > 0 && it.displayedLastPlayedAtMs > 0 }
+
+    /** Store completo, sem filtro de exibição — base de toda escrita. */
+    private fun loadStore(): Map<String, Entry> {
         val file = storeFile
         if (!file.isFile) return emptyMap()
         return runCatching {
             json.decodeFromString<Map<String, Entry>>(file.readText(Charsets.UTF_8))
-                .filterValues { it.totalMs > 0 && it.lastPlayedAtMs > 0 }
         }.onFailure { AppLog.w(TAG, "Discarding unreadable playtime store", it) }
             .getOrDefault(emptyMap())
     }

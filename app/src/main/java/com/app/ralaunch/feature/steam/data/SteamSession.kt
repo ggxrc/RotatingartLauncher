@@ -12,6 +12,8 @@ import `in`.dragonbra.javasteam.enums.EPersonaState
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.EAuthSessionGuardType
+import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesPlayerSteamclient.CPlayer_GetOwnedGames_Request
+import `in`.dragonbra.javasteam.rpc.service.Player
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
 import `in`.dragonbra.javasteam.steam.authentication.CredentialsAuthSession
 import `in`.dragonbra.javasteam.steam.authentication.IAuthenticator
@@ -24,6 +26,7 @@ import `in`.dragonbra.javasteam.steam.handlers.steamfriends.SteamFriends
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.LogOnDetails
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.SteamUser
 import `in`.dragonbra.javasteam.steam.handlers.steamuser.callback.LoggedOnCallback
+import `in`.dragonbra.javasteam.steam.handlers.steamunifiedmessages.SteamUnifiedMessages
 import `in`.dragonbra.javasteam.steam.steamclient.SteamClient
 import `in`.dragonbra.javasteam.steam.steamclient.callbackmgr.CallbackManager
 import `in`.dragonbra.javasteam.steam.steamclient.configuration.SteamConfiguration
@@ -145,6 +148,38 @@ class SteamSession(
             }
             AppLog.i(TAG, "Steam presence playing=${appId ?: "cleared"}")
         }.onFailure { AppLog.w(TAG, "Steam presence update failed: ${it.message}") }
+    }
+
+    /** Tempo de jogo de um app na conta Steam, como a Steam registra. */
+    data class SteamPlaytime(val totalMs: Long, val lastPlayedAtMs: Long)
+
+    /**
+     * Busca o playtime_forever de todos os jogos da conta pelo serviço
+     * unificado Player.GetOwnedGames, na sessão CM já logada (sem Web API
+     * key). Retorna appId -> tempo; vazio sem sessão ou em qualquer falha —
+     * quem chama trata como "nada a sincronizar".
+     */
+    suspend fun fetchSteamPlaytime(): Map<Int, SteamPlaytime> {
+        val steam = client ?: return emptyMap()
+        if (!isLoggedIn || accountId == 0L) return emptyMap()
+        val unified = steam.getHandler(SteamUnifiedMessages::class.java) ?: return emptyMap()
+        val request = CPlayer_GetOwnedGames_Request.newBuilder()
+            .setSteamid(STEAM_ID64_BASE + accountId)
+            .setIncludePlayedFreeGames(true)
+            .build()
+        val response = withTimeout(PLAYTIME_TIMEOUT_MS) {
+            unified.createService<Player>().getOwnedGames(request).await()
+        }
+        if (response.result != EResult.OK) {
+            AppLog.w(TAG, "GetOwnedGames falhou: ${response.result}")
+            return emptyMap()
+        }
+        return response.body.gamesList.associate { game ->
+            game.appid to SteamPlaytime(
+                totalMs = game.playtimeForever * 60_000L,
+                lastPlayedAtMs = game.rtimeLastPlayed * 1_000L
+            )
+        }
     }
 
     /** 使用保存的 refresh token 恢复会话；没有保存的会话时返回 false。 */
@@ -419,6 +454,9 @@ class SteamSession(
         const val MAX_RECONNECTS = 4
         const val RECONNECT_DELAY_MS = 1_500L
         const val CONNECT_TIMEOUT_MS = 15_000L
+        const val PLAYTIME_TIMEOUT_MS = 30_000L
+        /** SteamID64 individual = base + accountId. */
+        const val STEAM_ID64_BASE = 76_561_197_960_265_728L
         /** 区分本客户端与官方客户端的 login id，避免互相踢下线 */
         const val LOGIN_ID = 0x52414C
     }

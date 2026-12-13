@@ -570,7 +570,10 @@ class MainViewModel(
         snapshot: Map<String, PlaytimeStore.Entry>
     ): List<GameItemUi> = map { ui ->
         val entry = snapshot[ui.id] ?: return@map ui
-        ui.copy(totalPlaytimeMs = entry.totalMs, lastPlayedAtMs = entry.lastPlayedAtMs)
+        ui.copy(
+            totalPlaytimeMs = entry.displayedTotalMs,
+            lastPlayedAtMs = entry.displayedLastPlayedAtMs.takeIf { it > 0 }
+        )
     }
 
     private fun openAnnouncementScreen() {

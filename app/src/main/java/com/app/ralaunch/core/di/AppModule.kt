@@ -214,7 +214,7 @@ val appModule = module {
 
     single { SteamGameDownloader(get()) }
 
-    single { SteamAutoSyncCoordinator(androidContext(), get(), get()) }
+    single { SteamAutoSyncCoordinator(androidContext(), get(), get(), get()) }
 
     single { com.app.ralaunch.feature.steam.data.SteamGameUpdater(get(), get()) }
 

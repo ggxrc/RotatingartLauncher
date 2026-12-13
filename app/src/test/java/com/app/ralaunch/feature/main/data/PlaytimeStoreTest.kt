@@ -177,4 +177,46 @@ class PlaytimeStoreTest {
         assertEquals("celeste_a1b2c3d4", finished?.gameId)
         assertEquals(60_000L, finished?.entry?.totalMs)
     }
+
+    @Test
+    fun `steam playtime alone makes the entry visible`() {
+        val playtime = store()
+        playtime.updateSteamPlaytime("Celeste", steamTotalMs = 600 * 60_000L, steamLastPlayedAtMs = 5_000L)
+
+        val entry = playtime.entryFor("Celeste")
+        assertEquals(600 * 60_000L, entry?.steamTotalMs)
+        assertEquals(600 * 60_000L, entry?.displayedTotalMs)
+        assertEquals(5_000L, entry?.displayedLastPlayedAtMs)
+    }
+
+    @Test
+    fun `steam playtime never decreases`() {
+        val playtime = store()
+        playtime.updateSteamPlaytime("Celeste", steamTotalMs = 600 * 60_000L, steamLastPlayedAtMs = 5_000L)
+        playtime.updateSteamPlaytime("Celeste", steamTotalMs = 10 * 60_000L, steamLastPlayedAtMs = 1_000L)
+
+        val entry = playtime.entryFor("Celeste")
+        assertEquals(600 * 60_000L, entry?.steamTotalMs)
+        assertEquals(5_000L, entry?.steamLastPlayedAtMs)
+    }
+
+    @Test
+    fun `displayed playtime is the larger of local and steam`() {
+        val playtime = store()
+        playtime.beginSession("Celeste", startedAtMs = 0L)
+        playtime.endSession(endedAtMs = 120 * 60_000L)
+        playtime.updateSteamPlaytime("Celeste", steamTotalMs = 600 * 60_000L, steamLastPlayedAtMs = 1_000L)
+
+        var entry = playtime.entryFor("Celeste")
+        assertEquals(600 * 60_000L, entry?.displayedTotalMs)
+        assertEquals(120 * 60_000L, entry?.displayedLastPlayedAtMs)
+
+        // Sessão local nova preserva o total da Steam já sincronizado.
+        playtime.beginSession("Celeste", startedAtMs = 200 * 60_000L)
+        playtime.endSession(endedAtMs = 800 * 60_000L)
+
+        entry = playtime.entryFor("Celeste")
+        assertEquals(600 * 60_000L, entry?.steamTotalMs)
+        assertEquals(720 * 60_000L, entry?.displayedTotalMs)
+    }
 }
