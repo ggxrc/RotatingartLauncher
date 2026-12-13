@@ -45,6 +45,7 @@ import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.File
@@ -189,7 +190,12 @@ class SteamSession(
         _state.value = SteamLoginState.LoggedOut
     }
 
-    private suspend fun connectAndWait(onConnected: () -> Unit) {
+    /**
+     * O connect() do JavaSteam abre o socket sincronamente na thread chamadora; na main
+     * thread do Android isso estoura NetworkOnMainThreadException. A ViewModel chama
+     * resume()/login() da main, então a conexão inteira roda em IO.
+     */
+    private suspend fun connectAndWait(onConnected: () -> Unit) = withContext(Dispatchers.IO) {
         shutdown()
         _state.value = SteamLoginState.Connecting
         val deferred = CompletableDeferred<Unit>()
