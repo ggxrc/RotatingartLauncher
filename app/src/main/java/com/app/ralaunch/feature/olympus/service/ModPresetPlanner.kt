@@ -73,7 +73,9 @@ object ModPresetPlanner {
                         .maxByOrNull { it.enabled }
                         ?: continue
                     if (finalEnabled.add(provider)) {
-                        added += provider
+                        // Only providers actually switched on are reported;
+                        // one already enabled just stays on for the preset.
+                        if (!provider.enabled) added += provider
                         changed = true
                     }
                 }
