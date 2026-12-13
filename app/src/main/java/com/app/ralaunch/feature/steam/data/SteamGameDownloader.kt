@@ -318,10 +318,11 @@ internal data class SteamDownloadParallelism(
             val safeCores = cores.coerceIn(2, 8)
             return when {
                 maxHeapBytes <= 512L * 1024 * 1024 ->
-                    // 4/4/2 ainda estourou o heap de 512MB em 26s no
-                    // Terraria (2026-12-13 15:23): o pipeline retém
-                    // buffers entre estágios além da concorrência nominal.
-                    SteamDownloadParallelism(2, minOf(safeCores, 2), 1)
+                    // 4/4/2 (15:23) e 2/2/1 (2026-12-13, tentativa das
+                    // ~15:56) ainda estouraram o heap de 512MB no
+                    // Terraria: pipeline serializado, um chunk por vez
+                    // em cada estágio. Devagar e inteiro > rápido e morto.
+                    SteamDownloadParallelism(1, 1, 1)
                 maxHeapBytes <= 1024L * 1024 * 1024 ->
                     SteamDownloadParallelism(8, minOf(safeCores, 6), 2)
                 else ->

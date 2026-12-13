@@ -12,7 +12,7 @@ class SteamDownloadParallelismTest {
         // and again with 4/4/2 (2026-12-13): pipeline buffers retained
         // between stages need real headroom on small heaps.
         val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = 512L * 1024 * 1024)
-        assertEquals(SteamDownloadParallelism(2, 2, 1), p)
+        assertEquals(SteamDownloadParallelism(1, 1, 1), p)
     }
 
     @Test
