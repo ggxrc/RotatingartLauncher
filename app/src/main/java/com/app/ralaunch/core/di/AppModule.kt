@@ -52,6 +52,7 @@ import com.app.ralaunch.feature.patch.data.PatchManager
 import com.app.ralaunch.feature.patch.vm.PatchManagementViewModel
 import com.app.ralaunch.feature.olympus.service.EverestModsService
 import com.app.ralaunch.feature.olympus.service.EverestVersionService
+import com.app.ralaunch.feature.olympus.service.ModPresetsService
 import com.app.ralaunch.feature.olympus.service.OlympusApiClient
 import com.app.ralaunch.feature.olympus.vm.OlympusViewModel
 import com.app.ralaunch.feature.script.JavaScriptExecutor
@@ -225,6 +226,8 @@ val appModule = module {
 
     single { EverestModsService(get()) }
 
+    single { ModPresetsService() }
+
     single { EverestVersionService(androidContext(), get()) }
 
     viewModel {
@@ -233,7 +236,8 @@ val appModule = module {
             gameRepository = get(),
             api = get(),
             modsService = get(),
-            versionService = get()
+            versionService = get(),
+            presetsService = get()
         )
     }
 

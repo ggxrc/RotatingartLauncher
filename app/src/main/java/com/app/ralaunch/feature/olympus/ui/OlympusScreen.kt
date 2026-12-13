@@ -3,6 +3,8 @@ package com.app.ralaunch.feature.olympus.ui
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -102,8 +106,10 @@ import com.app.ralaunch.feature.olympus.model.GameBananaFile
 import com.app.ralaunch.feature.olympus.model.GameBananaMod
 import com.app.ralaunch.feature.olympus.model.GameBananaSort
 import com.app.ralaunch.feature.olympus.model.InstalledMod
+import com.app.ralaunch.feature.olympus.model.ModPreset
 import com.app.ralaunch.feature.olympus.model.OlympusTaskProgress
 import com.app.ralaunch.feature.olympus.service.ModDependencyGraph
+import com.app.ralaunch.feature.olympus.service.ModPresetPlanner
 import com.app.ralaunch.feature.olympus.vm.CascadeKind
 import com.app.ralaunch.feature.olympus.vm.OlympusEffect
 import com.app.ralaunch.feature.olympus.vm.OlympusTab
@@ -395,6 +401,8 @@ private fun StatCard(
 private fun InstalledModsTab(state: OlympusUiState, viewModel: OlympusViewModel) {
     val graph = remember(state.installedMods) { ModDependencyGraph(state.installedMods) }
     Column(Modifier.fillMaxSize()) {
+        PresetsBar(state, viewModel)
+        HorizontalDivider()
         Row(
             Modifier
                 .fillMaxWidth()
@@ -508,6 +516,259 @@ private fun InstalledModsTab(state: OlympusUiState, viewModel: OlympusViewModel)
             }
         )
     }
+    state.pendingPresetApply?.let { pending ->
+        val plan = pending.plan
+        AlertDialog(
+            onDismissRequest = viewModel::cancelPresetApply,
+            title = {
+                Text(stringResource(R.string.olympus_preset_apply_title, pending.preset.name))
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        stringResource(
+                            R.string.olympus_preset_apply_message,
+                            plan.enableCount,
+                            plan.disableCount
+                        )
+                    )
+                    if (plan.addedDependencies.isNotEmpty()) {
+                        Text(
+                            stringResource(
+                                R.string.olympus_preset_apply_added_deps,
+                                plan.addedDependencies.joinToString { it.displayName }
+                            )
+                        )
+                    }
+                    if (plan.missing.isNotEmpty()) {
+                        Text(
+                            stringResource(
+                                R.string.olympus_preset_apply_missing,
+                                plan.missing.joinToString {
+                                    it.moduleNames.firstOrNull() ?: it.fileName
+                                }
+                            )
+                        )
+                    }
+                    if (plan.missingDependencyNames.isNotEmpty()) {
+                        Text(
+                            stringResource(
+                                R.string.olympus_preset_apply_missing_deps,
+                                plan.missingDependencyNames.joinToString()
+                            )
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmPresetApply) {
+                    Text(stringResource(R.string.olympus_preset_apply_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelPresetApply) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+/**
+ * Quick modpack switching: one chip per saved preset (tap applies with
+ * confirmation, long-press opens rename/update/delete), a built-in
+ * "No mods" chip, and saving the current set as a new preset.
+ */
+@Composable
+private fun PresetsBar(state: OlympusUiState, viewModel: OlympusViewModel) {
+    var showCreate by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<ModPreset?>(null) }
+    var deleteTarget by remember { mutableStateOf<ModPreset?>(null) }
+    var menuTarget by remember { mutableStateOf<ModPreset?>(null) }
+    val activePresetIds = remember(state.presets, state.installedMods) {
+        state.presets
+            .filter { ModPresetPlanner.isActive(it, state.installedMods) }
+            .map { it.id }
+            .toSet()
+    }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        PresetChip(
+            label = stringResource(R.string.olympus_preset_none),
+            active = state.installedMods.none { it.enabled },
+            onClick = viewModel::requestApplyNoMods
+        )
+        state.presets.forEach { preset ->
+            Box {
+                PresetChip(
+                    label = preset.name,
+                    active = preset.id in activePresetIds,
+                    onClick = { viewModel.requestApplyPreset(preset) },
+                    onLongClick = { menuTarget = preset }
+                )
+                DropdownMenu(
+                    expanded = menuTarget == preset,
+                    onDismissRequest = { menuTarget = null }
+                ) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.olympus_preset_rename)) },
+                        onClick = {
+                            menuTarget = null
+                            renameTarget = preset
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.olympus_preset_update_current)) },
+                        onClick = {
+                            menuTarget = null
+                            viewModel.overwritePreset(preset)
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                stringResource(R.string.olympus_preset_delete),
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        },
+                        onClick = {
+                            menuTarget = null
+                            deleteTarget = preset
+                        }
+                    )
+                }
+            }
+        }
+        AssistChip(
+            onClick = { showCreate = true },
+            label = { Text(stringResource(R.string.olympus_preset_save)) },
+            leadingIcon = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) }
+        )
+    }
+
+    if (showCreate) {
+        PresetNameDialog(
+            title = stringResource(R.string.olympus_preset_create_title),
+            initial = "",
+            onDismiss = { showCreate = false },
+            onConfirm = { name ->
+                showCreate = false
+                viewModel.createPreset(name)
+            }
+        )
+    }
+    renameTarget?.let { preset ->
+        PresetNameDialog(
+            title = stringResource(R.string.olympus_preset_rename_title),
+            initial = preset.name,
+            onDismiss = { renameTarget = null },
+            onConfirm = { name ->
+                renameTarget = null
+                viewModel.renamePreset(preset, name)
+            }
+        )
+    }
+    deleteTarget?.let { preset ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text(stringResource(R.string.olympus_preset_delete_title)) },
+            text = {
+                Text(stringResource(R.string.olympus_preset_delete_message, preset.name))
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    deleteTarget = null
+                    viewModel.deletePreset(preset)
+                }) {
+                    Text(
+                        stringResource(R.string.olympus_preset_delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun PresetChip(
+    label: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = if (active) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        contentColor = if (active) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
+    ) {
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (active) {
+                Icon(Icons.Filled.Check, null, Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(label, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun PresetNameDialog(
+    title: String,
+    initial: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var name by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text(stringResource(R.string.olympus_preset_name_label)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = { if (name.isNotBlank()) onConfirm(name) }
+                )
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.olympus_preset_save_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        }
+    )
 }
 
 @Composable

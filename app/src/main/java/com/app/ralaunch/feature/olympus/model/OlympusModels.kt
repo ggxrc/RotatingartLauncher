@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.olympus.model
 
+import kotlinx.serialization.Serializable
+
 /**
  * Models for the Olympus integration (Celeste/Everest mod manager).
  *
@@ -119,4 +121,29 @@ data class OlympusTaskProgress(
     val fraction: Float? = null,
     /** Whether the user may cancel at this point (not while MiniInstaller patches the game). */
     val cancellable: Boolean = true
+)
+
+/**
+ * A saved modpack: the exact set of mods that should be enabled. Applying a
+ * preset disables everything not in it, including mods installed after the
+ * preset was created. Persisted in `Mods/mod-presets.json`, next to the mods
+ * themselves (like the official Olympus' modpresets.txt and blacklist.txt).
+ */
+@Serializable
+data class ModPreset(
+    val id: String,
+    val name: String,
+    val enabledMods: List<PresetMod>,
+    val createdAtMs: Long,
+    val updatedAtMs: Long
+)
+
+/** One mod of a [ModPreset], identified by file (the blacklist unit). */
+@Serializable
+data class PresetMod(
+    val fileName: String,
+    /** Module names from everest.yaml; fallback match if the file is renamed by an update. */
+    val moduleNames: List<String> = emptyList(),
+    /** Version when the preset was captured. Informational only, never a requirement. */
+    val version: String? = null
 )

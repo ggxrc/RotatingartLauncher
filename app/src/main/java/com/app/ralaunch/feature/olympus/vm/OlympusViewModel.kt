@@ -12,9 +12,13 @@ import com.app.ralaunch.feature.olympus.model.GameBananaFile
 import com.app.ralaunch.feature.olympus.model.GameBananaMod
 import com.app.ralaunch.feature.olympus.model.GameBananaSort
 import com.app.ralaunch.feature.olympus.model.InstalledMod
+import com.app.ralaunch.feature.olympus.model.ModPreset
 import com.app.ralaunch.feature.olympus.model.OlympusTaskProgress
 import com.app.ralaunch.feature.olympus.service.EverestModsService
 import com.app.ralaunch.feature.olympus.service.ModDependencyGraph
+import com.app.ralaunch.feature.olympus.service.ModPresetPlanner
+import com.app.ralaunch.feature.olympus.service.ModPresetsService
+import com.app.ralaunch.feature.olympus.service.PresetApplyPlan
 import com.app.ralaunch.feature.olympus.service.EverestVersionService
 import com.app.ralaunch.feature.olympus.service.OlympusApiClient
 import kotlinx.coroutines.CancellationException
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.UUID
 
 enum class OlympusTab { HOME, MODS, BROWSE, EVEREST }
 
@@ -42,6 +47,15 @@ data class CascadeConfirmation(
     val kind: CascadeKind,
     val mod: InstalledMod,
     val affected: List<InstalledMod>
+)
+
+/**
+ * Applying a mod preset, with the computed plan for the confirmation summary.
+ * Nothing is written until the user confirms.
+ */
+data class PresetApplyConfirmation(
+    val preset: ModPreset,
+    val plan: PresetApplyPlan
 )
 
 data class OlympusUiState(
@@ -75,6 +89,9 @@ data class OlympusUiState(
     val selectedMod: GameBananaMod? = null,
     // Pending dependency cascade confirmation (toggle / delete)
     val pendingCascade: CascadeConfirmation? = null,
+    // Mod presets (saved modpacks) and a pending apply confirmation
+    val presets: List<ModPreset> = emptyList(),
+    val pendingPresetApply: PresetApplyConfirmation? = null,
     // Blocking task (download / install / update)
     val task: OlympusTaskProgress? = null
 ) {
@@ -109,11 +126,13 @@ class OlympusViewModel(
     private val gameRepository: IGameRepositoryServiceV3,
     private val api: OlympusApiClient,
     private val modsService: EverestModsService,
-    private val versionService: EverestVersionService
+    private val versionService: EverestVersionService,
+    private val presetsService: ModPresetsService
 ) : ViewModel() {
 
     companion object {
         private const val TAG = "OlympusViewModel"
+        private const val NO_MODS_PRESET_ID = "builtin-no-mods"
     }
 
     private val _state = MutableStateFlow(OlympusUiState())
@@ -200,10 +219,13 @@ class OlympusViewModel(
         val mods = runCatching { modsService.listInstalledMods(modsFolder) }
             .onFailure { AppLog.e(TAG, "List mods failed", it) }
             .getOrDefault(emptyList())
+        val presets = runCatching { presetsService.listPresets(modsFolder) }
+            .getOrDefault(emptyList())
         _state.update { state ->
             val previousUpdates = state.installedMods.associate { it.fileName to it.update }
             state.copy(
                 installedEverest = installedEverest,
+                presets = presets,
                 installedMods = mods.map { mod ->
                     val update = previousUpdates[mod.fileName]
                     if (update != null && update.version != mod.version) mod.copy(update = update) else mod
@@ -311,6 +333,130 @@ class OlympusViewModel(
                 .filter { it.enabled != enabled }
                 .associate { it.fileName to enabled }
             runCatching { modsService.setEnabledBatch(dir, changes) }
+            refreshInstalled()
+        }
+    }
+
+    // ==================== Mod presets ====================
+
+    /** Saves the currently enabled set as a new preset named [name]. */
+    fun createPreset(name: String) {
+        val dir = modsDir ?: return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        if (presetNameTaken(trimmed, excludingId = null)) {
+            toast(appContext.getString(R.string.olympus_preset_name_taken, trimmed))
+            return
+        }
+        val now = System.currentTimeMillis()
+        val preset = ModPreset(
+            id = UUID.randomUUID().toString(),
+            name = trimmed,
+            enabledMods = ModPresetPlanner.captureEnabled(_state.value.installedMods),
+            createdAtMs = now,
+            updatedAtMs = now
+        )
+        viewModelScope.launch {
+            runCatching { presetsService.savePreset(dir, preset) }
+                .onSuccess {
+                    toast(appContext.getString(R.string.olympus_preset_saved, trimmed))
+                    reloadInstalled()
+                }
+                .onFailure { toast(it.message ?: "") }
+        }
+    }
+
+    /** Overwrites [preset]'s mod set with the currently enabled mods. */
+    fun overwritePreset(preset: ModPreset) {
+        val dir = modsDir ?: return
+        val updated = preset.copy(
+            enabledMods = ModPresetPlanner.captureEnabled(_state.value.installedMods),
+            updatedAtMs = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            runCatching { presetsService.savePreset(dir, updated) }
+                .onSuccess {
+                    toast(appContext.getString(R.string.olympus_preset_saved, preset.name))
+                    reloadInstalled()
+                }
+                .onFailure { toast(it.message ?: "") }
+        }
+    }
+
+    fun renamePreset(preset: ModPreset, name: String) {
+        val dir = modsDir ?: return
+        val trimmed = name.trim()
+        if (trimmed.isEmpty() || trimmed == preset.name) return
+        if (presetNameTaken(trimmed, excludingId = preset.id)) {
+            toast(appContext.getString(R.string.olympus_preset_name_taken, trimmed))
+            return
+        }
+        val updated = preset.copy(name = trimmed, updatedAtMs = System.currentTimeMillis())
+        viewModelScope.launch {
+            runCatching { presetsService.savePreset(dir, updated) }
+                .onSuccess { reloadInstalled() }
+                .onFailure { toast(it.message ?: "") }
+        }
+    }
+
+    fun deletePreset(preset: ModPreset) {
+        val dir = modsDir ?: return
+        viewModelScope.launch {
+            runCatching { presetsService.deletePreset(dir, preset.id) }
+                .onSuccess {
+                    toast(appContext.getString(R.string.olympus_preset_deleted, preset.name))
+                    reloadInstalled()
+                }
+                .onFailure { toast(it.message ?: "") }
+        }
+    }
+
+    private fun presetNameTaken(name: String, excludingId: String?): Boolean =
+        _state.value.presets.any { it.id != excludingId && it.name.equals(name, ignoreCase = true) }
+
+    /**
+     * Asks to apply [preset]: computes the plan and shows the confirmation
+     * summary. An already-active preset just toasts.
+     */
+    fun requestApplyPreset(preset: ModPreset) {
+        val plan = ModPresetPlanner.planApply(preset, _state.value.installedMods)
+        if (plan.changes.isEmpty()) {
+            toast(appContext.getString(R.string.olympus_preset_already_active, preset.name))
+            return
+        }
+        _state.update { it.copy(pendingPresetApply = PresetApplyConfirmation(preset, plan)) }
+    }
+
+    /** The built-in "no mods" preset: vanilla, one tap away. */
+    fun requestApplyNoMods() {
+        requestApplyPreset(
+            ModPreset(
+                id = NO_MODS_PRESET_ID,
+                name = appContext.getString(R.string.olympus_preset_none),
+                enabledMods = emptyList(),
+                createdAtMs = 0L,
+                updatedAtMs = 0L
+            )
+        )
+    }
+
+    fun cancelPresetApply() = _state.update { it.copy(pendingPresetApply = null) }
+
+    fun confirmPresetApply() {
+        val pending = _state.value.pendingPresetApply ?: return
+        val dir = modsDir ?: return
+        _state.update { it.copy(pendingPresetApply = null) }
+        viewModelScope.launch {
+            runCatching { modsService.setEnabledBatch(dir, pending.plan.changes) }
+                .onSuccess {
+                    toast(
+                        appContext.getString(
+                            R.string.olympus_preset_applied,
+                            pending.preset.name
+                        )
+                    )
+                }
+                .onFailure { toast(it.message ?: "") }
             refreshInstalled()
         }
     }
