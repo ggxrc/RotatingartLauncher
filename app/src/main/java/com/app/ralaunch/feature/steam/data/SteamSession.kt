@@ -11,7 +11,6 @@ import `in`.dragonbra.javasteam.enums.EOSType
 import `in`.dragonbra.javasteam.enums.EPersonaState
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
-import `in`.dragonbra.javasteam.steam.discovery.FileServerListProvider
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.EAuthSessionGuardType
 import `in`.dragonbra.javasteam.steam.authentication.AuthSessionDetails
 import `in`.dragonbra.javasteam.steam.authentication.CredentialsAuthSession
@@ -31,6 +30,8 @@ import `in`.dragonbra.javasteam.steam.steamclient.configuration.SteamConfigurati
 import `in`.dragonbra.javasteam.steam.steamclient.callbacks.ConnectedCallback
 import `in`.dragonbra.javasteam.steam.steamclient.callbacks.DisconnectedCallback
 import `in`.dragonbra.javasteam.util.compat.Consumer
+import `in`.dragonbra.javasteam.util.log.LogListener
+import `in`.dragonbra.javasteam.util.log.LogManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -69,13 +70,21 @@ class SteamSession(
 
     /**
      * Compartilhada entre clientes para que servidores que falharam continuem marcados.
-     * WebSocket (porta 443) passa onde o TCP 27017 é bloqueado; a lista de CMs fica em disco
-     * para não depender da Web API a cada login.
+     * Só TCP: o discovery padrão do JavaSteam só recebe endpoints websockets da Steam e o
+     * transporte WebSocket dele (Ktor CIO) não conecta no Android — todo login morria em
+     * disconnect antes do logon. A lista netfilter (TCP) vem do provider próprio, com
+     * cache em disco; o fetch de diretório da lib fica desligado para não sobrescrevê-la
+     * com endpoints websockets.
      */
     private val configuration: SteamConfiguration by lazy {
         SteamConfiguration.create(Consumer { b ->
-            b.withProtocolTypes(EnumSet.of(ProtocolTypes.TCP, ProtocolTypes.WEB_SOCKET))
-                .withServerListProvider(FileServerListProvider(File(appContext.filesDir, "steam_servers.bin")))
+            b.withProtocolTypes(EnumSet.of(ProtocolTypes.TCP))
+                .withServerListProvider(
+                    SteamNetfilterServerListProvider(
+                        File(appContext.filesDir, "steam_netfilter_servers.json")
+                    )
+                )
+                .withDirectoryFetch(false)
                 .withConnectionTimeout(CONNECT_TIMEOUT_MS)
         })
     }
@@ -391,6 +400,18 @@ class SteamSession(
         init {
             Security.removeProvider("BC")
             Security.insertProviderAt(BouncyCastleProvider(), 1)
+
+            // Sem isto, erro interno do JavaSteam (transporte, handshake) some sem rastro:
+            // foi assim que o disconnect do WebSocket ficou invisível no logcat.
+            LogManager.addListener(object : LogListener {
+                override fun onLog(clazz: Class<*>, message: String?, throwable: Throwable?) {
+                    AppLog.i("JavaSteam", "[${clazz.simpleName}] $message", throwable)
+                }
+
+                override fun onError(clazz: Class<*>, message: String?, throwable: Throwable?) {
+                    AppLog.e("JavaSteam", "[${clazz.simpleName}] $message", throwable)
+                }
+            })
         }
 
         const val TAG = "SteamSession"
