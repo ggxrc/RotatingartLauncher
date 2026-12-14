@@ -238,6 +238,9 @@ class SteamGameDownloader(private val session: SteamSession) {
                     maxHeapBytes = Runtime.getRuntime().maxMemory()
                 )
                 AppLog.i(TAG, "Steam download parallelism: $parallelism")
+                if (parallelism.maxDecompress == 1) {
+                    installSharedVZipWindowBuffer()
+                }
                 DepotDownloader(
                     client, session.licenses, false, false,
                     parallelism.maxDownloads, parallelism.maxDecompress, parallelism.maxFileWrites
@@ -291,6 +294,36 @@ class SteamGameDownloader(private val session: SteamSession) {
             "Download ran out of memory. Close other apps and try again; progress already downloaded is kept."
         const val STALL_MESSAGE =
             "Download stalled with no progress for 2 minutes. Check your connection and try again."
+
+        @Volatile private var vzipPoolPatched = false
+        private val sharedVZipWindowBuffer by lazy { ByteArray(1 shl 23) } // 8MB único quando maxDecompress == 1
+
+        /**
+         * JavaSteam `VZipUtil.windowBufferPool` é um `ThreadLocal<ByteArray(8MB)>`.
+         * Como `DepotDownloader` roda `files.chunked(50)` em `Dispatchers.IO` e
+         * `processFileDecompress` em `Dispatchers.Default` (que compartilham o mesmo
+         * `CoroutineScheduler` de até 64 threads), cada worker que descomprime um
+         * chunk acaba fixando 8MB permanentes no `ThreadLocal` (~450MB+ no Terraria).
+         * Quando `maxDecompress == 1` e `downloadMutex` serializa os downloads,
+         * apenas 1 thread usa o buffer por vez — um único buffer compartilhado de
+         * 8MB evita o OOM em heaps de 512MB.
+         */
+        fun installSharedVZipWindowBuffer() {
+            if (vzipPoolPatched) return
+            runCatching {
+                val field = `in`.dragonbra.javasteam.util.VZipUtil::class.java
+                    .getDeclaredField("windowBufferPool")
+                field.isAccessible = true
+                field.set(null, object : ThreadLocal<ByteArray>() {
+                    override fun get(): ByteArray = sharedVZipWindowBuffer
+                    override fun initialValue(): ByteArray = sharedVZipWindowBuffer
+                })
+                vzipPoolPatched = true
+                AppLog.i(TAG, "Installed shared 8MB VZipUtil windowBufferPool for low-heap download")
+            }.onFailure { error ->
+                AppLog.w(TAG, "Failed to install shared VZipUtil windowBufferPool: ${error.message}")
+            }
+        }
     }
 }
 
