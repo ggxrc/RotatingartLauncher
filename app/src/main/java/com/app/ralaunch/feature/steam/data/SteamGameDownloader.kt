@@ -314,7 +314,16 @@ internal data class SteamDownloadParallelism(
     val maxFileWrites: Int
 ) {
     companion object {
+        private const val LOW_HEAP_THRESHOLD_BYTES = 512L * 1024 * 1024
+
         fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism =
-            SteamDownloadParallelism(8, cores.coerceIn(2, 8), 1)
+            if (maxHeapBytes in 1..LOW_HEAP_THRESHOLD_BYTES) {
+                // Em heaps <= 512MB, flatMapMerge(1) vira flattenConcat() e elimina
+                // o buffer de 64 FileWriteItems entre descompressão e escrita FUSE;
+                // 4 downloads reduz pela metade os buffers simultâneos do OkHttp.
+                SteamDownloadParallelism(4, 1, 1)
+            } else {
+                SteamDownloadParallelism(8, cores.coerceIn(2, 8), 1)
+            }
     }
 }
