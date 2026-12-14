@@ -7,24 +7,20 @@ import org.junit.Test
 class SteamDownloadParallelismTest {
 
     @Test
-    fun `512MB heap stays well below the parallelism that OOMed`() {
-        // Terraria download OOMed on a 512MB largeHeap with 24/8/4,
-        // and again with 4/4/2 (2026-12-13): pipeline buffers retained
-        // between stages need real headroom on small heaps.
+    fun `512MB heap uses JavaSteam library defaults`() {
+        // The 2026-12-13 Terraria OOMs were the logger flooding the heap,
+        // not parallelism: 24/8/4, 4/4/2, 2/2/1 and 1/1/1 all died the
+        // same way until the log feedback loop was fixed (01c7aed2).
         val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = 512L * 1024 * 1024)
-        assertEquals(SteamDownloadParallelism(1, 1, 1), p)
+        assertEquals(SteamDownloadParallelism(8, 8, 1), p)
     }
 
     @Test
-    fun `1GB heap uses JavaSteam download default`() {
-        val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = 1024L * 1024 * 1024)
-        assertEquals(SteamDownloadParallelism(8, 6, 2), p)
-    }
-
-    @Test
-    fun `large heap scales up but never back to 24 downloads`() {
-        val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = 2L * 1024 * 1024 * 1024)
-        assertEquals(SteamDownloadParallelism(16, 8, 4), p)
+    fun `any heap uses JavaSteam library defaults, never back to 24 downloads`() {
+        for (heap in listOf(512L, 1024L, 2048L)) {
+            val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = heap * 1024 * 1024)
+            assertEquals(SteamDownloadParallelism(8, 8, 1), p)
+        }
     }
 
     @Test

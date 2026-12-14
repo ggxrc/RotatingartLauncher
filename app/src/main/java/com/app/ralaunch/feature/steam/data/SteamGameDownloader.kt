@@ -296,17 +296,17 @@ class SteamGameDownloader(private val session: SteamSession) {
 
 /**
  * Paralelismo do pipeline de chunks do DepotDownloader (download →
- * descompressão → escrita), limitado pelo heap do aparelho.
+ * descompressão → escrita): defaults da biblioteca JavaSteam,
+ * 8 downloads / 8 descompressões / 1 escrita.
  *
- * Evidência (2026-12-13, Terraria depot 105602, heap largeHeap de
- * 512MB): com 24 downloads + 8 descompressões + 4 escritas, o heap
- * encheu em menos de um minuto — chunks baixados (~1MB cada) esperando
- * descompressão LZMA (janela VZip de 8MB por thread) e escrita em
- * armazenamento compartilhado (FUSE) — e o processo morreu com
- * OutOfMemoryError no VZipUtil.decompress. Os defaults do JavaSteam
- * são 8/8/1; aqui ficamos abaixo disso em heap pequeno, porque
- * completar devagar vale mais que estourar rápido. O parcial é
- * retomável: reexecutar no mesmo diretório baixa só o que falta.
+ * Histórico (2026-12-13/14): o RAL configurava 24/8/4 e o download do
+ * Terraria estourou o heap de 512MB; reduzir para 4/4/2, 2/2/1 e até
+ * 1/1/1 morreu igual, sempre com ~30M baixados. A causa era o logger:
+ * todo log do JavaSteam ia ao logcat e o LogcatReader relia o logcat do
+ * próprio app, enchendo o heap de log (corrigido em 01c7aed2). Com o
+ * logger corrigido, volta-se ao padrão da biblioteca — nem o exagero
+ * 24/8/4 do RAL, nem o serializado lento. Descompressão limitada aos
+ * núcleos disponíveis.
  */
 internal data class SteamDownloadParallelism(
     val maxDownloads: Int,
@@ -314,20 +314,7 @@ internal data class SteamDownloadParallelism(
     val maxFileWrites: Int
 ) {
     companion object {
-        fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism {
-            val safeCores = cores.coerceIn(2, 8)
-            return when {
-                maxHeapBytes <= 512L * 1024 * 1024 ->
-                    // 4/4/2 (15:23) e 2/2/1 (2026-12-13, tentativa das
-                    // ~15:56) ainda estouraram o heap de 512MB no
-                    // Terraria: pipeline serializado, um chunk por vez
-                    // em cada estágio. Devagar e inteiro > rápido e morto.
-                    SteamDownloadParallelism(1, 1, 1)
-                maxHeapBytes <= 1024L * 1024 * 1024 ->
-                    SteamDownloadParallelism(8, minOf(safeCores, 6), 2)
-                else ->
-                    SteamDownloadParallelism(16, safeCores, 4)
-            }
-        }
+        fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism =
+            SteamDownloadParallelism(8, cores.coerceIn(2, 8), 1)
     }
 }
