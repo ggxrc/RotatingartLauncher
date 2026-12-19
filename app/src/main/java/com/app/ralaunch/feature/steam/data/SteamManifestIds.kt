@@ -14,8 +14,9 @@ import java.io.File
  *   pulados sem leitura; só os chunks alterados são baixados.
  * - Arquivos que nunca estiveram em um manifest (arquivos do Everest, mods)
  *   não são tocados; só arquivos removidos do manifest são apagados.
- * - `DownloadItem.verify` é um TODO sem efeito no 1.8.0 (não alimenta
- *   `verifyAll`); a checagem barata é o hash de manifest, não o verify.
+ * - O DepotDownloader corrigido respeita `DownloadItem.verify`: downloads
+ *   iniciados pela tela Steam verificam arquivos existentes; atualizações
+ *   pré-lançamento continuam usando a checagem incremental por manifest.
  * - Sem o `.DepotDownloader` não há como saber o que está instalado: é o
  *   marcador que distingue uma cópia instalada pela Steam de uma cópia
  *   importada/GOG, que nunca deve ser sobrescrita pelo depot da Steam.

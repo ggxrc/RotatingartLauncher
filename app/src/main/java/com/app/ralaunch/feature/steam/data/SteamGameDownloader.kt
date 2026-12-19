@@ -11,12 +11,14 @@ import `in`.dragonbra.javasteam.depotdownloader.data.DownloadItem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -53,14 +55,14 @@ class SteamGameDownloader(private val session: SteamSession) {
      * `cancel()` escreve aqui de fora; o run lê no fim. É zerado no início
      * de cada run, com o mutex segurado.
      */
-    @Volatile private var runFailure: String? = null
+    private val runFailure = AtomicReference<String?>(null)
 
     /** Serializa download e update: o DepotDownloader não pode rodar duas vezes. */
     private val downloadMutex = Mutex()
 
     fun cancel() {
-        if (runFailure == null) runFailure = CANCELLED_MESSAGE
-        runCatching { downloader?.close() }
+        runFailure.compareAndSet(null, CANCELLED_MESSAGE)
+        runCatching { downloader?.cancelDownload() }
         if (_state.value is SteamDownloadState.Running) {
             _state.value = SteamDownloadState.Failed(CANCELLED_MESSAGE)
         } else if (_state.value !is SteamDownloadState.Failed) {
@@ -99,8 +101,8 @@ class SteamGameDownloader(private val session: SteamSession) {
             targetDir.mkdirs()
             _state.value = SteamDownloadState.Running("Preparing", 0f)
 
-            val failure = runDepotDownload(client, game, targetDir, branch) { status, percent ->
-                _state.value = SteamDownloadState.Running(status, percent)
+            val failure = runDepotDownload(client, game, targetDir, branch, verify = true) { status, percent ->
+                if (runFailure.get() == null) _state.value = SteamDownloadState.Running(status, percent)
             }
             if (failure != null) {
                 _state.value = SteamDownloadState.Failed(failure)
@@ -151,7 +153,7 @@ class SteamGameDownloader(private val session: SteamSession) {
             val before = SteamManifestIds.readInstalledManifestIds(installDir)
             val exeBefore = SteamManifestIds.fileSignature(File(installDir, game.launchFile))
             onProgress("Checking for updates", 0f)
-            val failure = runDepotDownload(client, game, installDir, branch, onProgress)
+            val failure = runDepotDownload(client, game, installDir, branch, verify = false, onProgress = onProgress)
             if (failure != null) {
                 AppLog.w(TAG, "Steam update ${game.displayName} failed: $failure")
                 return@withLock SteamUpdateResult.Failed(failure)
@@ -175,7 +177,7 @@ class SteamGameDownloader(private val session: SteamSession) {
      *
      * Watchdog: sem nenhum callback do listener por
      * [SteamDownloadWatchdog.STALL_TIMEOUT_MS], o downloader é fechado
-     * (o `close()` libera o `awaitCompletion`) e o run falha com mensagem
+     * (o `close()` libera a espera de conclusão) e o run falha com mensagem
      * clara em vez de ficar em 0% para sempre.
      */
     private suspend fun runDepotDownload(
@@ -183,15 +185,16 @@ class SteamGameDownloader(private val session: SteamSession) {
         game: SteamGame,
         targetDir: File,
         branch: String,
+        verify: Boolean,
         onProgress: (String, Float) -> Unit = { _, _ -> }
     ): String? {
-        runFailure = null
-        val lastActivity = AtomicLong(System.currentTimeMillis())
+        runFailure.set(null)
+        val lastActivity = AtomicLong(android.os.SystemClock.elapsedRealtime())
         // O listener roda nas threads do DepotDownloader, não na do run:
         // status/percentual precisam ser atômicos como lastActivity.
         val lastStatus = AtomicReference("")
         val lastPercent = AtomicReference(0f)
-        val markActivity = { lastActivity.set(System.currentTimeMillis()) }
+        val markActivity = { lastActivity.set(android.os.SystemClock.elapsedRealtime()) }
 
         val listener = object : IDownloadListener {
             override fun onStatusUpdate(message: String) {
@@ -202,50 +205,55 @@ class SteamGameDownloader(private val session: SteamSession) {
 
             override fun onChunkCompleted(depotId: Int, depotPercentComplete: Float, compressedBytes: Long, uncompressedBytes: Long) {
                 markActivity()
-                lastPercent.set(depotPercentComplete.coerceIn(0f, 1f))
+                lastPercent.set(depotPercentComplete.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: lastPercent.get())
                 onProgress(lastStatus.get(), lastPercent.get())
+            }
+
+            override fun onFileCompleted(depotId: Int, fileName: String, depotPercentComplete: Float) {
+                markActivity()
+                val status = "Ready: ${File(fileName).name}"
+                lastStatus.set(status)
+                lastPercent.set(depotPercentComplete.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: lastPercent.get())
+                onProgress(status, lastPercent.get())
+            }
+
+            override fun onDownloadCompleted(item: DownloadItem) {
+                markActivity()
+                onProgress("Download complete", 1f)
             }
 
             override fun onDownloadFailed(item: DownloadItem, error: Throwable) {
                 markActivity()
                 AppLog.e(TAG, "Depot 下载失败 / Depot download failed", error)
-                if (runFailure == null) runFailure = error.message ?: error.javaClass.simpleName
+                runFailure.compareAndSet(null, error.message ?: error.javaClass.simpleName)
             }
         }
 
         return coroutineScope {
-            var dd: DepotDownloader? = null
-            var stalled = false
             val watchdog = launch {
                 while (isActive) {
                     delay(SteamDownloadWatchdog.CHECK_INTERVAL_MS)
-                    if (SteamDownloadWatchdog.isStalled(lastActivity.get(), System.currentTimeMillis())) {
-                        stalled = true
-                        if (runFailure == null) runFailure = STALL_MESSAGE
+                    if (SteamDownloadWatchdog.isStalled(lastActivity.get(), android.os.SystemClock.elapsedRealtime())) {
+                        runFailure.compareAndSet(null, STALL_MESSAGE)
                         AppLog.w(TAG, "Steam download ${game.displayName} stalled with no progress for ${SteamDownloadWatchdog.STALL_TIMEOUT_MS / 1000}s; closing downloader")
-                        runCatching { dd?.close() }
+                        runCatching { downloader?.cancelDownload() }
                         break
                     }
                 }
             }
             try {
-                // Paralelismo limitado pelo heap: com 24 downloads + 8 descompressões o
-                // download do Terraria estourou o heap de 512MB do aparelho (OOM no
-                // VZipUtil, chunks baixados esperando descompressão/escrita no FUSE).
-                // Ver SteamDownloadParallelism.
+                // Limita os buffers de rede e de descompressão em aparelhos com heap pequeno.
                 val parallelism = SteamDownloadParallelism.forDevice(
                     cores = Runtime.getRuntime().availableProcessors(),
                     maxHeapBytes = Runtime.getRuntime().maxMemory()
                 )
                 AppLog.i(TAG, "Steam download parallelism: $parallelism")
-                if (parallelism.maxDecompress == 1) {
-                    installSharedVZipWindowBuffer()
-                }
                 DepotDownloader(
                     client, session.licenses, false, false,
                     parallelism.maxDownloads, parallelism.maxDecompress, parallelism.maxFileWrites
                 ).use { d ->
-                    dd = d
+                    downloader = d
+                    if (runFailure.get() != null) return@use
                     d.addListener(listener)
                     d.add(
                         AppItem(
@@ -256,34 +264,37 @@ class SteamGameDownloader(private val session: SteamSession) {
                             os = game.depotOs,
                             osArch = "64",
                             language = "english",
-                            verify = true
+                            verify = verify
                         )
                     )
                     d.finishAdding()
-                    d.awaitCompletion()
+                    runInterruptible { d.getCompletion().get() }
                     d.removeListener(listener)
                 }
             } catch (e: CancellationException) {
-                // Se o watchdog ou o cancelamento do usuário fechou o
-                // downloader, o run termina como falha visível (runFailure
-                // já está setado). Só propaga cancelamento externo — e, nesse
-                // caso, o estado fica como estava, pois a tela está sumindo.
-                if (runFailure == null) throw e
-                AppLog.w(TAG, "Steam download ${game.displayName} ended by watchdog/cancel: $runFailure")
+                // Um cancelamento da coroutine chamadora deve continuar propagando.
+                // Cancelamentos internos do downloader terminam em uma falha visível.
+                ensureActive()
+                runFailure.compareAndSet(null, e.message ?: CANCELLED_MESSAGE)
+                AppLog.w(TAG, "Steam download ${game.displayName} cancelled: ${runFailure.get()}")
             } catch (e: OutOfMemoryError) {
                 // OOM não pode matar o processo em silêncio: fecha o downloader
                 // (o use{} acima) e devolve falha visível, retomável depois.
                 AppLog.e(TAG, "Steam download out of memory", e)
-                if (runFailure == null) runFailure = OOM_MESSAGE
+                runFailure.compareAndSet(null, OOM_MESSAGE)
             } catch (e: Exception) {
-                AppLog.e(TAG, "Steam 下载异常 / Steam download error", e)
-                if (runFailure == null) runFailure = e.message ?: e.javaClass.simpleName
+                val cause = (e as? java.util.concurrent.ExecutionException)?.cause ?: e
+                AppLog.e(TAG, "Steam download error", cause)
+                runFailure.compareAndSet(
+                    null,
+                    if (cause is OutOfMemoryError) OOM_MESSAGE
+                    else cause.message ?: cause.javaClass.simpleName
+                )
             } finally {
                 watchdog.cancel()
-                dd = null
+                downloader = null
             }
-            if (stalled && runFailure == null) runFailure = STALL_MESSAGE
-            runFailure
+            runFailure.get()
         }
     }
 
@@ -294,52 +305,13 @@ class SteamGameDownloader(private val session: SteamSession) {
             "Download ran out of memory. Close other apps and try again; progress already downloaded is kept."
         const val STALL_MESSAGE =
             "Download stalled with no progress for 2 minutes. Check your connection and try again."
-
-        @Volatile private var vzipPoolPatched = false
-        private val sharedVZipWindowBuffer by lazy { ByteArray(1 shl 23) } // 8MB único quando maxDecompress == 1
-
-        /**
-         * JavaSteam `VZipUtil.windowBufferPool` é um `ThreadLocal<ByteArray(8MB)>`.
-         * Como `DepotDownloader` roda `files.chunked(50)` em `Dispatchers.IO` e
-         * `processFileDecompress` em `Dispatchers.Default` (que compartilham o mesmo
-         * `CoroutineScheduler` de até 64 threads), cada worker que descomprime um
-         * chunk acaba fixando 8MB permanentes no `ThreadLocal` (~450MB+ no Terraria).
-         * Quando `maxDecompress == 1` e `downloadMutex` serializa os downloads,
-         * apenas 1 thread usa o buffer por vez — um único buffer compartilhado de
-         * 8MB evita o OOM em heaps de 512MB.
-         */
-        fun installSharedVZipWindowBuffer() {
-            if (vzipPoolPatched) return
-            runCatching {
-                val field = `in`.dragonbra.javasteam.util.VZipUtil::class.java
-                    .getDeclaredField("windowBufferPool")
-                field.isAccessible = true
-                field.set(null, object : ThreadLocal<ByteArray>() {
-                    override fun get(): ByteArray = sharedVZipWindowBuffer
-                    override fun initialValue(): ByteArray = sharedVZipWindowBuffer
-                })
-                vzipPoolPatched = true
-                AppLog.i(TAG, "Installed shared 8MB VZipUtil windowBufferPool for low-heap download")
-            }.onFailure { error ->
-                AppLog.w(TAG, "Failed to install shared VZipUtil windowBufferPool: ${error.message}")
-            }
-        }
     }
 }
 
 /**
- * Paralelismo do pipeline de chunks do DepotDownloader (download →
- * descompressão → escrita): defaults da biblioteca JavaSteam,
- * 8 downloads / 8 descompressões / 1 escrita.
- *
- * Histórico (2026-12-13/14): o RAL configurava 24/8/4 e o download do
- * Terraria estourou o heap de 512MB; reduzir para 4/4/2, 2/2/1 e até
- * 1/1/1 morreu igual, sempre com ~30M baixados. A causa era o logger:
- * todo log do JavaSteam ia ao logcat e o LogcatReader relia o logcat do
- * próprio app, enchendo o heap de log (corrigido em 01c7aed2). Com o
- * logger corrigido, volta-se ao padrão da biblioteca — nem o exagero
- * 24/8/4 do RAL, nem o serializado lento. Descompressão limitada aos
- * núcleos disponíveis.
+ * Limita os workers do pipeline de download conforme o heap disponível.
+ * A fila de chunks e os buffers intermediários são limitados no DepotDownloader.
+ * Cada worker de descompressão pode reter um buffer VZip de 8 MB até o fim do download.
  */
 internal data class SteamDownloadParallelism(
     val maxDownloads: Int,
@@ -351,9 +323,8 @@ internal data class SteamDownloadParallelism(
 
         fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism =
             if (maxHeapBytes in 1..LOW_HEAP_THRESHOLD_BYTES) {
-                // Em heaps <= 512MB, flatMapMerge(1) vira flattenConcat() e elimina
-                // o buffer de 64 FileWriteItems entre descompressão e escrita FUSE;
-                // 4 downloads reduz pela metade os buffers simultâneos do OkHttp.
+                // Em heaps <= 512 MB, use um único worker VZip e reduza
+                // o número de buffers de rede simultâneos.
                 SteamDownloadParallelism(4, 1, 1)
             } else {
                 SteamDownloadParallelism(8, cores.coerceIn(2, 8), 1)
