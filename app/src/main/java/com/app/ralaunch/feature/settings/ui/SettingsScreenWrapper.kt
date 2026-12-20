@@ -331,10 +331,17 @@ private fun ConnectionsSettingsPane() {
                 is SteamLoginState.Connecting, is SteamLoginState.NeedsGuard -> {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         CircularProgressIndicator()
-                        Text(androidStringResource(R.string.steam_connecting))
+                        Text(
+                            text = androidStringResource(R.string.steam_connecting),
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = steamViewModel::cancelLogin) {
+                            Text(androidStringResource(R.string.steam_cancel))
+                        }
                     }
                 }
                 else -> {
@@ -344,6 +351,16 @@ private fun ConnectionsSettingsPane() {
                             color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                         )
+                        if (steamViewModel.hasSavedSession()) {
+                            OutlinedButton(
+                                onClick = steamViewModel::retryResume,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                                colors = appSecondaryButtonColors(),
+                                border = appSecondaryButtonBorder()
+                            ) {
+                                Text(androidStringResource(R.string.retry))
+                            }
+                        }
                     }
                     Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                         SteamLoginForm(steamViewModel::login)

@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ fun SteamScreen(
     onLogin: (String, String) -> Unit,
     onGuardCode: (String) -> Unit,
     onGuardCancel: () -> Unit,
+    onCancelLogin: () -> Unit = {},
     onDownload: (SteamGame) -> Unit,
     onCancelDownload: () -> Unit = {},
     onOpenImport: () -> Unit = {},
@@ -59,9 +61,18 @@ fun SteamScreen(
                 SteamDownloadContent(state, onDownload, onCancelDownload, onOpenImport)
             }
             is SteamLoginState.Connecting, is SteamLoginState.NeedsGuard -> {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     CircularProgressIndicator()
-                    Text(stringResource(R.string.steam_connecting))
+                    Text(
+                        text = stringResource(R.string.steam_connecting),
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onCancelLogin) {
+                        Text(stringResource(R.string.steam_cancel))
+                    }
                 }
             }
             else -> {

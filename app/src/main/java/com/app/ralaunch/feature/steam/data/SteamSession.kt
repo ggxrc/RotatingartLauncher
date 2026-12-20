@@ -10,8 +10,12 @@ import com.app.ralaunch.feature.steam.model.SteamLoginState
 import `in`.dragonbra.javasteam.enums.EOSType
 import `in`.dragonbra.javasteam.enums.EPersonaState
 import `in`.dragonbra.javasteam.enums.EResult
+import `in`.dragonbra.javasteam.networking.steam3.IConnectionFactory
 import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
 import `in`.dragonbra.javasteam.steam.discovery.FileServerListProvider
+import `in`.dragonbra.javasteam.steam.discovery.IServerListProvider
+import `in`.dragonbra.javasteam.steam.discovery.ServerQuality
+import `in`.dragonbra.javasteam.steam.discovery.ServerRecord
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.EAuthSessionGuardType
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesPlayerSteamclient.CPlayer_GetOwnedGames_Request
 import `in`.dragonbra.javasteam.rpc.service.Player
@@ -54,6 +58,7 @@ import kotlinx.coroutines.withTimeout
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.File
 import java.security.Security
+import java.time.Instant
 import java.util.EnumSet
 import java.util.concurrent.CompletableFuture
 
@@ -79,7 +84,20 @@ class SteamSession(
     private val configuration: SteamConfiguration by lazy {
         SteamConfiguration.create(Consumer { b ->
             b.withProtocolTypes(EnumSet.of(ProtocolTypes.TCP, ProtocolTypes.WEB_SOCKET))
-                .withServerListProvider(FileServerListProvider(File(appContext.filesDir, "steam_servers.bin")))
+                .withConnectionFactory(
+                    IConnectionFactory { cfg, protocol ->
+                        if (protocol.contains(ProtocolTypes.WEB_SOCKET)) {
+                            OkHttpWebSocketConnection(cfg.httpClient, cfg.connectionTimeout)
+                        } else {
+                            null
+                        }
+                    }.thenResolve(IConnectionFactory.DEFAULT)
+                )
+                .withServerListProvider(
+                    PreferPort443ServerListProvider(
+                        FileServerListProvider(File(appContext.filesDir, "steam_servers.bin"))
+                    )
+                )
                 .withConnectionTimeout(CONNECT_TIMEOUT_MS)
         })
     }
@@ -101,6 +119,7 @@ class SteamSession(
     private var steamFriends: SteamFriends? = null
     private var pumpJob: Job? = null
     private var authJob: Job? = null
+    private var attemptTimeoutJob: Job? = null
     private var guardAnswer: CompletableDeferred<String>? = null
     @Volatile private var authSession: CredentialsAuthSession? = null
     @Volatile private var loggedOn = CompletableDeferred(Unit)
@@ -263,13 +282,21 @@ class SteamSession(
             // Os dois callbacks do mesmo cliente contam como uma só tentativa.
             var retryScheduled = false
             fun retryOrFail(message: String) {
-                if (retryScheduled || deferred.isCompleted) return
-                if (reconnects >= MAX_RECONNECTS) return fail(message, steam)
-                retryScheduled = true
-                reconnects++
-                AppLog.w(TAG, "$message (retry=$reconnects)")
+                val nextRetry = synchronized(this@SteamSession) {
+                    if (client !== steam || loggedOn !== deferred || retryScheduled || deferred.isCompleted) return
+                    if (reconnects >= MAX_RECONNECTS) {
+                        fail(message, steam)
+                        return
+                    }
+                    retryScheduled = true
+                    attemptTimeoutJob?.cancel()
+                    attemptTimeoutJob = null
+                    reconnects++
+                    reconnects
+                }
+                AppLog.w(TAG, "$message (retry=$nextRetry)")
                 scope.launch {
-                    delay(RECONNECT_DELAY_MS * reconnects)
+                    delay(RECONNECT_DELAY_MS * nextRetry)
                     if (current() && !deferred.isCompleted) startAttempt()
                 }
             }
@@ -289,8 +316,8 @@ class SteamSession(
                 if (!current() || retryScheduled) return@Consumer
                 AppLog.w(TAG, "Steam 连接断开 / Disconnected (userInitiated=${cb.isUserInitiated}, loggedOn=${deferred.isCompleted}, retry=$reconnects)")
                 when {
-                    cb.isUserInitiated -> Unit
                     !deferred.isCompleted -> retryOrFail("Disconnected from Steam (tried ${reconnects + 1} servers; check your connection)")
+                    cb.isUserInitiated -> Unit
                     isLoggedIn -> _state.value = SteamLoginState.Failed("Disconnected from Steam")
                 }
             })
@@ -315,6 +342,17 @@ class SteamSession(
                 steamFriends = steam.getHandler(SteamFriends::class.java)
                 pumpJob = scope.launch {
                     while (isActive) manager.runWaitCallbacks(500L)
+                }
+                attemptTimeoutJob = scope.launch {
+                    delay(ATTEMPT_TIMEOUT_MS)
+                    if (current() && !deferred.isCompleted && _state.value is SteamLoginState.Connecting) {
+                        runCatching {
+                            steam.currentEndpoint?.let { ep ->
+                                steam.servers.tryMark(ep, ProtocolTypes.WEB_SOCKET, ServerQuality.BAD)
+                            }
+                        }
+                        retryOrFail("Steam connection timed out (tried ${reconnects + 1} servers)")
+                    }
                 }
             }
             try {
@@ -372,6 +410,7 @@ class SteamSession(
                             result.accountName, result.refreshToken, result.newGuardData, session.clientID
                         )
                     )
+                    _state.value = SteamLoginState.Connecting
                 }
                 logOnWithToken(steam, result.accountName, result.refreshToken)
             } catch (e: CancellationException) {
@@ -401,6 +440,8 @@ class SteamSession(
     private fun onLoggedOn(steam: SteamClient, cb: LoggedOnCallback) {
         if (client !== steam || loggedOn.isCompleted) return
         if (cb.result == EResult.OK) {
+            attemptTimeoutJob?.cancel()
+            attemptTimeoutJob = null
             accountId = cb.clientSteamID?.accountID?.toLong() ?: 0L
             _state.value = SteamLoginState.LoggedIn(tokenStore.load()?.accountName ?: "")
             loggedOn.complete(Unit)
@@ -422,6 +463,8 @@ class SteamSession(
     }
 
     private fun shutdown() {
+        attemptTimeoutJob?.cancel()
+        attemptTimeoutJob = null
         guardAnswer?.cancel()
         guardAnswer = null
         authSession = null
@@ -495,11 +538,29 @@ class SteamSession(
         const val LOGIN_TIMEOUT_MS = 180_000L
         const val MAX_RECONNECTS = 4
         const val RECONNECT_DELAY_MS = 1_500L
-        const val CONNECT_TIMEOUT_MS = 15_000L
+        const val CONNECT_TIMEOUT_MS = 10_000L
+        const val ATTEMPT_TIMEOUT_MS = 20_000L
         const val PLAYTIME_TIMEOUT_MS = 30_000L
         /** SteamID64 individual = base + accountId. */
         const val STEAM_ID64_BASE = 76_561_197_960_265_728L
         /** 区分本客户端与官方客户端的 login id，避免互相踢下线 */
         const val LOGIN_ID = 0x52414C
+    }
+}
+
+internal fun prioritizePort443(endpoints: List<ServerRecord>): List<ServerRecord> =
+    endpoints.sortedBy { it.port != 443 }
+
+private class PreferPort443ServerListProvider(
+    private val delegate: IServerListProvider
+) : IServerListProvider {
+    override val lastServerListRefresh: Instant
+        get() = delegate.lastServerListRefresh
+
+    override fun fetchServerList(): List<ServerRecord> =
+        prioritizePort443(delegate.fetchServerList())
+
+    override fun updateServerList(endpoints: List<ServerRecord>) {
+        delegate.updateServerList(prioritizePort443(endpoints))
     }
 }

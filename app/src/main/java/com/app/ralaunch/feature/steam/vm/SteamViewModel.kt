@@ -78,8 +78,18 @@ class SteamViewModel(
     val effect: SharedFlow<SteamUiEffect> = _effect.asSharedFlow()
 
     fun resumeIfSaved() {
+        if (session.state.value !is SteamLoginState.LoggedOut || !session.hasSavedSession()) return
+        viewModelScope.launch { session.resume() }
+    }
+
+    fun retryResume() {
         if (session.isLoggedIn || !session.hasSavedSession()) return
         viewModelScope.launch { session.resume() }
+    }
+
+    fun cancelLogin() {
+        session.cancelGuard()
+        session.logout(forgetSession = false)
     }
 
     /** True quando há uma sessão Steam salva ou ativa (o gate de Downloads usa). */
@@ -94,10 +104,7 @@ class SteamViewModel(
     }
 
     fun submitGuardCode(code: String) = session.submitGuardCode(code)
-    fun cancelGuard() {
-        session.cancelGuard()
-        session.logout(forgetSession = false)
-    }
+    fun cancelGuard() = cancelLogin()
 
     fun logout() {
         downloader.cancel()
