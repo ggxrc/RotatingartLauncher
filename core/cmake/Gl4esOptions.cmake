@@ -6,3 +6,4 @@ set(GLX_STUBS      OFF CACHE BOOL "" FORCE)  # ✅ 必须为 OFF
 set(STATICLIB      OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(${LIBS_DIR}/gl4es)
+target_link_libraries(GL_gl4es m)

@@ -188,7 +188,7 @@
     <string name="settings_game_shader_low_precision_title">Low precision shader</string>
     <string name="settings_game_shader_low_precision_subtitle">Reduce shader precision to improve performance</string>
     <string name="settings_game_half_resolution_title">Reduced render resolution (Experimental)</string>
-    <string name="settings_game_half_resolution_subtitle">Experimental: render internally at 80% resolution, then let FNA3D upscale to full screen. Cuts about 36% of rendered pixels for a modest FPS gain; in-game UI may look slightly larger, adjust UI Scale in tModLoader. Restart game to apply.</string>
+    <string name="settings_game_half_resolution_subtitle" formatted="false">Experimental: render internally at 80% resolution, then let FNA3D upscale to full screen. Cuts about 36% of rendered pixels for a modest FPS gain; in-game UI may look slightly larger, adjust UI Scale in tModLoader. Restart game to apply.</string>
     <string name="settings_game_half_resolution_warning_toast">Experimental feature enabled. Restart the game to apply; in-game UI may look slightly larger.</string>
     <string name="settings_game_fps_limit_title">FPS limit</string>
     <string name="settings_game_fps_limit_subtitle">Limit max game FPS to save power</string>

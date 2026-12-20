@@ -158,7 +158,7 @@ dependencies {
     implementation(project(":javasteam-depotdownloader"))
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.protobuf.java)
-    implementation("${libs.zstd.jni.get()}@aar")
+    implementation("com.github.luben:zstd-jni:1.5.7-4@aar")
 
     // AndroidX 核心库
     implementation(libs.core.ktx)
