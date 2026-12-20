@@ -11,6 +11,7 @@ import `in`.dragonbra.javasteam.enums.EOSType
 import `in`.dragonbra.javasteam.enums.EPersonaState
 import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.networking.steam3.ProtocolTypes
+import `in`.dragonbra.javasteam.steam.discovery.FileServerListProvider
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesAuthSteamclient.EAuthSessionGuardType
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesPlayerSteamclient.CPlayer_GetOwnedGames_Request
 import `in`.dragonbra.javasteam.rpc.service.Player
@@ -72,21 +73,13 @@ class SteamSession(
 
     /**
      * Compartilhada entre clientes para que servidores que falharam continuem marcados.
-     * Só TCP: o discovery padrão do JavaSteam só recebe endpoints websockets da Steam e o
-     * transporte WebSocket dele (Ktor CIO) não conecta no Android — todo login morria em
-     * disconnect antes do logon. A lista netfilter (TCP) vem do provider próprio, com
-     * cache em disco; o fetch de diretório da lib fica desligado para não sobrescrevê-la
-     * com endpoints websockets.
+     * WebSocket (porta 443) passa onde o TCP 27017 é bloqueado; a lista de CMs fica em disco
+     * para não depender da Web API a cada login.
      */
     private val configuration: SteamConfiguration by lazy {
         SteamConfiguration.create(Consumer { b ->
-            b.withProtocolTypes(EnumSet.of(ProtocolTypes.TCP))
-                .withServerListProvider(
-                    SteamNetfilterServerListProvider(
-                        File(appContext.filesDir, "steam_netfilter_servers.json")
-                    )
-                )
-                .withDirectoryFetch(false)
+            b.withProtocolTypes(EnumSet.of(ProtocolTypes.TCP, ProtocolTypes.WEB_SOCKET))
+                .withServerListProvider(FileServerListProvider(File(appContext.filesDir, "steam_servers.bin")))
                 .withConnectionTimeout(CONNECT_TIMEOUT_MS)
         })
     }
