@@ -159,7 +159,8 @@ class SteamAutoSyncCoordinator(
         if (isGameProcessRunning()) return null
         // Reconcilia presença presa antes do sync: o jogo já fechou.
         if (hasSavedSession()) {
-            ensureSession()
+            // Sem sessão, syncNow tentaria o mesmo login uma segunda vez.
+            if (ensureSession() == null) return SteamCloudResult.Failed("Steam session unavailable")
             clearPlaying()
         }
         val result = syncNow(game) ?: run {

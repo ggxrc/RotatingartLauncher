@@ -49,7 +49,6 @@ import kotlinx.coroutines.future.asCompletableFuture
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.File
@@ -111,8 +110,8 @@ class SteamSession(
     private var authJob: Job? = null
     private var guardAnswer: CompletableDeferred<String>? = null
     @Volatile private var authSession: CredentialsAuthSession? = null
-    private var loggedOn = CompletableDeferred<Unit>()
-    private var pendingPassword: Pair<String, String>? = null
+    @Volatile private var loggedOn = CompletableDeferred(Unit)
+    @Volatile private var pendingPassword: Pair<String, String>? = null
 
     val isLoggedIn: Boolean get() = _state.value is SteamLoginState.LoggedIn
     fun hasSavedSession(): Boolean = tokenStore.load() != null
@@ -184,16 +183,13 @@ class SteamSession(
 
     /** 使用保存的 refresh token 恢复会话；没有保存的会话时返回 false。 */
     suspend fun resume(): Boolean {
-        val saved = tokenStore.load() ?: return false
-        if (isLoggedIn) return true
-        connectAndWait { logOnWithToken(saved.accountName, saved.refreshToken) }
+        requestLogin()?.await()
         return isLoggedIn
     }
 
     /** 账号密码登录；需要 Steam Guard 时状态变为 [SteamLoginState.NeedsGuard]，由 [submitGuardCode] 继续。 */
     suspend fun login(username: String, password: String) {
-        pendingPassword = username.trim() to password
-        connectAndWait { beginCredentialAuth() }
+        requestLogin(username.trim() to password)?.await()
     }
 
     fun submitGuardCode(code: String) {
@@ -227,97 +223,138 @@ class SteamSession(
         guardAnswer?.completeExceptionally(IllegalStateException("cancelled"))
     }
 
+    @Synchronized
     fun logout(forgetSession: Boolean = true) {
         if (forgetSession) tokenStore.clear()
         runCatching { steamUser?.logOff() }
         shutdown()
+        pendingPassword = null
         _state.value = SteamLoginState.LoggedOut
+        loggedOn.complete(Unit)
     }
 
     /**
-     * O connect() do JavaSteam abre o socket sincronamente na thread chamadora; na main
-     * thread do Android isso estoura NetworkOnMainThreadException. A ViewModel chama
-     * resume()/login() da main, então a conexão inteira roda em IO.
+     * A UI e o sync aguardam o mesmo login. O socket pertence à sessão em IO:
+     * o timeout curto do sync cancela só a espera dele, sem derrubar a conexão.
      */
-    private suspend fun connectAndWait(onConnected: () -> Unit) = withContext(Dispatchers.IO) {
-        shutdown()
+    @Synchronized
+    private fun requestLogin(credentials: Pair<String, String>? = null): CompletableDeferred<Unit>? {
+        if (isLoggedIn) return null
+        if (!loggedOn.isCompleted) return loggedOn
+        if (credentials == null && !hasSavedSession()) return null
+
+        pendingPassword = credentials
         _state.value = SteamLoginState.Connecting
         val deferred = CompletableDeferred<Unit>()
         loggedOn = deferred
+        scope.launch { connectAndWait(deferred) }
+        return deferred
+    }
 
+    private suspend fun connectAndWait(deferred: CompletableDeferred<Unit>) {
         var reconnects = 0
 
         // Cada tentativa usa um SteamClient novo. Reutilizar o mesmo após uma queda deixa o
         // CMClient com `connection` != null (ex.: connect() falhou antes de abrir o socket) e o
         // próximo connect() estoura AssertionError, que é um Error e derrubava o app inteiro.
         fun startAttempt() {
-            shutdown()
+            if (deferred.isCompleted) return
             val steam = SteamClient(configuration)
             val manager = CallbackManager(steam)
-            client = steam
-            steamUser = steam.getHandler(SteamUser::class.java)
-            steamCloud = steam.getHandler(SteamCloud::class.java)
-            steamApps = steam.getHandler(SteamApps::class.java)
-            steamFriends = steam.getHandler(SteamFriends::class.java)
 
             // Callbacks de um cliente já descartado (ex.: o resume ao abrir a tela) não podem
             // derrubar a tentativa atual.
             fun current() = client === steam && loggedOn === deferred
 
+            // O CM pode responder ServiceUnavailable e logo depois desconectar.
+            // Os dois callbacks do mesmo cliente contam como uma só tentativa.
+            var retryScheduled = false
+            fun retryOrFail(message: String) {
+                if (retryScheduled || deferred.isCompleted) return
+                if (reconnects >= MAX_RECONNECTS) return fail(message, steam)
+                retryScheduled = true
+                reconnects++
+                AppLog.w(TAG, "$message (retry=$reconnects)")
+                scope.launch {
+                    delay(RECONNECT_DELAY_MS * reconnects)
+                    if (current() && !deferred.isCompleted) startAttempt()
+                }
+            }
+
             manager.subscribe(ConnectedCallback::class.java, Consumer {
-                if (!current()) return@Consumer
+                if (!current() || retryScheduled || deferred.isCompleted) return@Consumer
                 AppLog.i(TAG, "已连接 Steam CM / Connected to Steam CM")
-                onConnected()
+                if (pendingPassword != null) {
+                    beginCredentialAuth(steam)
+                } else {
+                    // Uma reconexão depois do Guard já usa o token que acabamos de salvar.
+                    val saved = tokenStore.load() ?: return@Consumer fail("No saved session", steam)
+                    if (current()) logOnWithToken(steam, saved.accountName, saved.refreshToken)
+                }
             })
             manager.subscribe(DisconnectedCallback::class.java, Consumer { cb ->
-                if (!current()) return@Consumer
+                if (!current() || retryScheduled) return@Consumer
                 AppLog.w(TAG, "Steam 连接断开 / Disconnected (userInitiated=${cb.isUserInitiated}, loggedOn=${deferred.isCompleted}, retry=$reconnects)")
                 when {
                     cb.isUserInitiated -> Unit
-                    // A queda antes do logon costuma ser um CM ruim ou porta bloqueada: tenta outro servidor
-                    !deferred.isCompleted && reconnects < MAX_RECONNECTS -> {
-                        reconnects++
-                        scope.launch {
-                            delay(RECONNECT_DELAY_MS * reconnects)
-                            if (current() && !deferred.isCompleted) startAttempt()
-                        }
-                    }
-                    !deferred.isCompleted -> fail("Disconnected from Steam (tried ${reconnects + 1} servers; check your connection)")
-                    else -> _state.value = SteamLoginState.Failed("Disconnected from Steam")
+                    !deferred.isCompleted -> retryOrFail("Disconnected from Steam (tried ${reconnects + 1} servers; check your connection)")
+                    isLoggedIn -> _state.value = SteamLoginState.Failed("Disconnected from Steam")
                 }
             })
-            manager.subscribe(LoggedOnCallback::class.java, Consumer { if (current()) onLoggedOn(it) })
+            manager.subscribe(LoggedOnCallback::class.java, Consumer { cb ->
+                if (!current() || retryScheduled || deferred.isCompleted) return@Consumer
+                when (cb.result) {
+                    EResult.ServiceUnavailable, EResult.TryAnotherCM -> retryOrFail("Steam logon failed: ${cb.result}")
+                    else -> onLoggedOn(steam, cb)
+                }
+            })
             manager.subscribe(LicenseListCallback::class.java, Consumer { cb ->
                 if (current() && cb.result == EResult.OK) licenses = cb.licenseList
             })
 
-            pumpJob = scope.launch {
-                while (isActive) manager.runWaitCallbacks(500L)
+            synchronized(this) {
+                if (deferred.isCompleted || loggedOn !== deferred) return
+                shutdown()
+                client = steam
+                steamUser = steam.getHandler(SteamUser::class.java)
+                steamCloud = steam.getHandler(SteamCloud::class.java)
+                steamApps = steam.getHandler(SteamApps::class.java)
+                steamFriends = steam.getHandler(SteamFriends::class.java)
+                pumpJob = scope.launch {
+                    while (isActive) manager.runWaitCallbacks(500L)
+                }
             }
             try {
                 steam.connect()
             } catch (t: Throwable) {
                 // AssertionError & cia. não são Exception: sem isso o handler global mata o processo
                 AppLog.e(TAG, "Steam connect falhou / connect failed", t)
-                if (current()) fail(t.message ?: t.javaClass.simpleName)
+                fail(t.message ?: t.javaClass.simpleName, steam)
+            } finally {
+                if (!current()) runCatching { steam.disconnect() }
             }
         }
-
-        startAttempt()
 
         try {
-            withTimeout(LOGIN_TIMEOUT_MS) { loggedOn.await() }
+            withTimeout(LOGIN_TIMEOUT_MS) {
+                startAttempt()
+                deferred.await()
+            }
         } catch (e: Exception) {
-            if (_state.value !is SteamLoginState.Failed) {
-                _state.value = SteamLoginState.Failed(e.message ?: "Login failed")
+            synchronized(this) {
+                if (loggedOn === deferred) fail(e.message ?: "Login failed", client)
+            }
+        } finally {
+            synchronized(this) {
+                if (loggedOn === deferred && _state.value is SteamLoginState.Failed) shutdown()
             }
         }
-        // Falha (senha inválida, timeout...): não deixa um cliente conectado e sem uso para trás
-        if (_state.value is SteamLoginState.Failed) shutdown()
     }
 
-    private fun beginCredentialAuth() {
-        val (user, pass) = pendingPassword ?: return fail("No credentials")
+    @Synchronized
+    private fun beginCredentialAuth(steam: SteamClient) {
+        if (client !== steam || loggedOn.isCompleted) return
+        val (user, pass) = pendingPassword ?: return fail("No credentials", steam)
         authJob?.cancel()
         authJob = scope.launch {
             try {
@@ -329,30 +366,34 @@ class SteamSession(
                     clientOSType = EOSType.WinUnknown
                     authenticator = GuardAuthenticator()
                 }
-                val session = client!!.authentication.beginAuthSessionViaCredentials(details).await()
+                val session = steam.authentication.beginAuthSessionViaCredentials(details).await()
+                if (client !== steam) return@launch
                 authSession = session
                 val result = session.pollingWaitForResult().await()
-                authSession = null
-                pendingPassword = null
-                tokenStore.save(
-                    SteamTokenStore.Session(
-                        result.accountName, result.refreshToken, result.newGuardData, session.clientID
+                synchronized(this@SteamSession) {
+                    if (client !== steam || loggedOn.isCompleted) return@launch
+                    authSession = null
+                    pendingPassword = null
+                    tokenStore.save(
+                        SteamTokenStore.Session(
+                            result.accountName, result.refreshToken, result.newGuardData, session.clientID
+                        )
                     )
-                )
-                logOnWithToken(result.accountName, result.refreshToken)
+                }
+                logOnWithToken(steam, result.accountName, result.refreshToken)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 AppLog.e(TAG, "Steam 认证失败 / Auth failed", e)
                 // Conexão caiu no meio da autenticação: quem decide é o DisconnectedCallback
                 // (reconecta e reinicia a autenticação, ou falha depois das tentativas)
-                if (client?.isConnected == false) return@launch
-                fail(e.message ?: e.javaClass.simpleName)
+                if (!steam.isConnected) return@launch
+                fail(e.message ?: e.javaClass.simpleName, steam)
             }
         }
     }
 
-    private fun logOnWithToken(account: String, refreshToken: String) {
+    private fun logOnWithToken(steam: SteamClient, account: String, refreshToken: String) {
         val details = LogOnDetails().apply {
             username = account
             accessToken = refreshToken
@@ -360,10 +401,12 @@ class SteamSession(
             loginID = LOGIN_ID
             clientOSType = EOSType.WinUnknown
         }
-        steamUser?.logOn(details)
+        steam.getHandler(SteamUser::class.java)?.logOn(details)
     }
 
-    private fun onLoggedOn(cb: LoggedOnCallback) {
+    @Synchronized
+    private fun onLoggedOn(steam: SteamClient, cb: LoggedOnCallback) {
+        if (client !== steam || loggedOn.isCompleted) return
         if (cb.result == EResult.OK) {
             accountId = cb.clientSteamID?.accountID?.toLong() ?: 0L
             _state.value = SteamLoginState.LoggedIn(tokenStore.load()?.accountName ?: "")
@@ -373,11 +416,14 @@ class SteamSession(
             if (cb.result == EResult.InvalidPassword || cb.result == EResult.AccessDenied ||
                 cb.result == EResult.Expired || cb.result == EResult.Revoked
             ) tokenStore.clear()
-            fail("Steam logon failed: ${cb.result}")
+            fail("Steam logon failed: ${cb.result}", steam)
         }
     }
 
-    private fun fail(message: String) {
+    @Synchronized
+    private fun fail(message: String, steam: SteamClient?) {
+        if (client !== steam || loggedOn.isCompleted) return
+        pendingPassword = null
         _state.value = SteamLoginState.Failed(message)
         loggedOn.complete(Unit)
     }
