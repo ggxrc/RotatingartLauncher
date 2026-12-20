@@ -349,6 +349,14 @@ private fun ConnectionsSettingsPane() {
                     }
                 }
             }
+            if (steamState.login !is SteamLoginState.LoggedIn && steamViewModel.hasSavedSession()) {
+                SettingsDivider()
+                ClickableSettingItem(
+                    title = androidStringResource(R.string.steam_logout),
+                    icon = Icons.AutoMirrored.Filled.ExitToApp,
+                    onClick = { steamViewModel.logout() }
+                )
+            }
         }
 
         SettingsSection(title = androidStringResource(R.string.connections_gog_section)) {
