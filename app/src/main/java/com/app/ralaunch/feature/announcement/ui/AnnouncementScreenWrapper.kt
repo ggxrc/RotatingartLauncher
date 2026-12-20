@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.announcement.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
+
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -80,41 +82,36 @@ fun AnnouncementScreenWrapper() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            AnnouncementListPane(
-                uiState = uiState,
-                onRefresh = { viewModel.onEvent(AnnouncementUiEvent.Refresh) },
-                onRetry = { viewModel.onEvent(AnnouncementUiEvent.Retry) },
-                onSelect = { announcementId ->
-                    viewModel.onEvent(AnnouncementUiEvent.SelectAnnouncement(announcementId))
-                },
-                modifier = Modifier
-                    .width(320.dp)
-                    .fillMaxHeight()
-            )
-
-            VerticalDivider(
-                modifier = Modifier.fillMaxHeight(),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-
-            AnnouncementDetailPane(
-                uiState = uiState,
-                onRetryMarkdown = { announcementId ->
-                    viewModel.onEvent(
-                        AnnouncementUiEvent.EnsureMarkdown(
-                            announcementId = announcementId,
-                            forceRefresh = true
+        AdaptiveListDetail(
+            detailAvailable = uiState.selectedAnnouncementId != null,
+            listWidth = 320.dp,
+            list = { paneModifier, openDetail ->
+                AnnouncementListPane(
+                    uiState = uiState,
+                    onRefresh = { viewModel.onEvent(AnnouncementUiEvent.Refresh) },
+                    onRetry = { viewModel.onEvent(AnnouncementUiEvent.Retry) },
+                    onSelect = { announcementId ->
+                        viewModel.onEvent(AnnouncementUiEvent.SelectAnnouncement(announcementId))
+                        openDetail()
+                    },
+                    modifier = paneModifier
+                )
+            },
+            detail = { paneModifier ->
+                AnnouncementDetailPane(
+                    uiState = uiState,
+                    onRetryMarkdown = { announcementId ->
+                        viewModel.onEvent(
+                            AnnouncementUiEvent.EnsureMarkdown(
+                                announcementId = announcementId,
+                                forceRefresh = true
+                            )
                         )
-                    )
-                },
-                modifier = Modifier
-                    .weight(0.62f)
-                    .fillMaxHeight()
-            )
-        }
+                    },
+                    modifier = paneModifier
+                )
+            }
+        )
 
         if (uiState.isInitialLoading || uiState.isRefreshing) {
             LinearProgressIndicator(

@@ -1,5 +1,8 @@
 package com.app.ralaunch.feature.settings.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -66,6 +69,7 @@ import com.app.ralaunch.core.ui.component.rememberReduceMotion
  * tiles and detail panel — painted with each palette, plus "Follow system theme" which turns the
  * dark cards into the night-style choice. Every tap applies live and is persisted.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemePicker(
     themeMode: ThemeMode,
@@ -83,47 +87,49 @@ fun ThemePicker(
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(DesignTokens.Space.L.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(DesignTokens.Space.M.dp)
-        ) {
-            ThemeChoice.entries.forEach { choice ->
-                // Following the system, two cards are active at once: Light is the day slot and the
-                // chosen dark style is the night slot; each carries its tag and check mark.
-                val selected = if (following) {
-                    choice == ThemeChoice.LIGHT || choice.darkStyle == darkStyle
-                } else {
-                    choice.mode == themeMode && (choice.darkStyle == null || choice.darkStyle == darkStyle)
-                }
-                val tag = when {
-                    !following -> null
-                    choice == ThemeChoice.LIGHT -> stringResource(R.string.theme_picker_day)
-                    selected -> stringResource(R.string.theme_picker_night)
-                    else -> null
-                }
-                ThemePreviewCard(
-                    choice = choice,
-                    themeColor = themeColor,
-                    selected = selected,
-                    tag = tag,
-                    // Always reserve the tag line so toggling "follow system" never shifts layout.
-                    reserveTagLine = true,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        tick()
-                        when {
-                            choice == ThemeChoice.LIGHT -> onThemeChange(ThemeMode.LIGHT, darkStyle)
-                            following -> onThemeChange(ThemeMode.FOLLOW_SYSTEM, choice.darkStyle!!)
-                            else -> onThemeChange(choice.mode, choice.darkStyle!!)
-                        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 480.dp
+            FlowRow(
+                modifier = Modifier.fillMaxWidth().padding(DesignTokens.Space.L.dp).selectableGroup(),
+                maxItemsInEachRow = if (compact) 1 else 3,
+                horizontalArrangement = Arrangement.spacedBy(DesignTokens.Space.M.dp),
+                verticalArrangement = Arrangement.spacedBy(DesignTokens.Space.M.dp)
+            ) {
+                ThemeChoice.entries.forEach { choice ->
+                    // Following the system, two cards are active at once: Light is the day slot and the
+                    // chosen dark style is the night slot; each carries its tag and check mark.
+                    val selected = if (following) {
+                        choice == ThemeChoice.LIGHT || choice.darkStyle == darkStyle
+                    } else {
+                        choice.mode == themeMode && (choice.darkStyle == null || choice.darkStyle == darkStyle)
                     }
-                )
+                    val tag = when {
+                        !following -> null
+                        choice == ThemeChoice.LIGHT -> stringResource(R.string.theme_picker_day)
+                        selected -> stringResource(R.string.theme_picker_night)
+                        else -> null
+                    }
+                    ThemePreviewCard(
+                        choice = choice,
+                        themeColor = themeColor,
+                        selected = selected,
+                        tag = tag,
+                        // Always reserve the tag line so toggling "follow system" never shifts layout.
+                        reserveTagLine = true,
+                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f),
+                        onClick = {
+                            tick()
+                            when {
+                                choice == ThemeChoice.LIGHT -> onThemeChange(ThemeMode.LIGHT, darkStyle)
+                                following -> onThemeChange(ThemeMode.FOLLOW_SYSTEM, choice.darkStyle!!)
+                                else -> onThemeChange(choice.mode, choice.darkStyle!!)
+                            }
+                        }
+                    )
+                }
             }
-        }
 
+        }
         SettingsDivider()
 
         SwitchSettingItem(
@@ -237,7 +243,7 @@ private fun ThemePreviewCard(
                         Box(
                             modifier = Modifier
                                 .padding(top = DesignTokens.Space.XS.dp)
-                                .height(20.dp),
+                                .heightIn(min = 20.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
                             if (tag != null) {

@@ -1,7 +1,9 @@
 package com.app.ralaunch.feature.filebrowser.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
 import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -119,12 +121,17 @@ private fun FileBrowserTopBar(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold
                     )
+                    val pathScroll = rememberScrollState()
+                    LaunchedEffect(currentPath, pathScroll.maxValue) {
+                        pathScroll.scrollTo(pathScroll.maxValue)
+                    }
                     Text(
                         text = currentPath,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.horizontalScroll(pathScroll),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        softWrap = false
                     )
                 }
                 Box {
@@ -173,62 +180,60 @@ private fun FileBrowserContentLandscape(
     onFileClick: (FileItemData) -> Unit,
     onConfirm: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp)
-    ) {
-        // 左侧：搜索 + 文件列表（更宽）
-        Column(
-            modifier = Modifier
-                .weight(0.65f)
-                .fillMaxHeight()
-        ) {
-            // 搜索框（更紧凑）
-            SearchBar(
-                query = state.searchQuery,
-                onQueryChange = onSearchQueryChange
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // 文件列表
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+    AdaptiveListDetail(
+        modifier = Modifier.padding(12.dp),
+        detailAvailable = state.selectedFile?.let { !it.isDirectory && !it.isParent } == true,
+        listFraction = 0.65f,
+        onCloseDetail = { state.selectedFile?.let(onFileClick) },
+        list = { paneModifier, openDetail ->
+            Column(
+                modifier = paneModifier
             ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    if (state.files.isEmpty()) {
-                        EmptyFileList()
-                    } else {
-                        FileList(
-                            files = state.files,
-                            selectedFile = state.selectedFile,
-                            onFileClick = onFileClick
-                        )
-                    }
+                // 搜索框（更紧凑）
+                SearchBar(
+                    query = state.searchQuery,
+                    onQueryChange = onSearchQueryChange
+                )
 
-                    if (state.isLoading) {
-                        CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // 文件列表
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (state.files.isEmpty()) {
+                            if (!state.isLoading) EmptyFileList()
+                        } else {
+                            FileList(
+                                files = state.files,
+                                selectedFile = state.selectedFile,
+                                onFileClick = { file ->
+                                    onFileClick(file)
+                                    if (!file.isDirectory && !file.isParent) openDetail()
+                                }
+                            )
+                        }
+
+                        if (state.isLoading) {
+                            CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                        }
                     }
                 }
             }
+        },
+        detail = { paneModifier ->
+            FileDetailPanel(
+                selectedFile = state.selectedFile,
+                onConfirm = onConfirm,
+                modifier = paneModifier.padding(start = 8.dp)
+            )
         }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // 右侧：文件详情面板（更窄）
-        FileDetailPanel(
-            selectedFile = state.selectedFile,
-            onConfirm = onConfirm,
-            modifier = Modifier
-                .weight(0.35f)
-                .fillMaxHeight()
-        )
-    }
+    )
 }
 
 /**

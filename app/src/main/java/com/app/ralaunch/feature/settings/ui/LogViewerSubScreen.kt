@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 fun LogViewerSubScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -83,41 +83,44 @@ fun LogViewerSubScreen(
         }
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp)) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = state.query,
-                    onValueChange = viewModel::setLogQuery,
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.settings_logs_search)) }
-                )
-                FilterChip(
-                    selected = state.issuesOnly,
-                    onClick = { viewModel.setLogIssuesOnly(!state.issuesOnly) },
-                    label = { Text(stringResource(R.string.settings_logs_issues)) }
-                )
-                Box(Modifier.weight(0.6f)) {
-                    TextButton(onClick = { sourceMenuOpen = true }) {
-                        Text(
-                            state.source ?: stringResource(R.string.settings_logs_all_sources),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    DropdownMenu(expanded = sourceMenuOpen, onDismissRequest = { sourceMenuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.settings_logs_all_sources)) },
-                            onClick = { viewModel.setLogSource(null); sourceMenuOpen = false }
-                        )
-                        state.sources.forEach { source ->
-                            DropdownMenuItem(
-                                text = { Text(source) },
-                                onClick = { viewModel.setLogSource(source); sourceMenuOpen = false }
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                val compact = maxWidth < 480.dp
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    OutlinedTextField(
+                        value = state.query,
+                        onValueChange = viewModel::setLogQuery,
+                        modifier = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f),
+                        singleLine = true,
+                        label = { Text(stringResource(R.string.settings_logs_search)) }
+                    )
+                    FilterChip(
+                        selected = state.issuesOnly,
+                        onClick = { viewModel.setLogIssuesOnly(!state.issuesOnly) },
+                        label = { Text(stringResource(R.string.settings_logs_issues)) }
+                    )
+                    Box(if (compact) Modifier.widthIn(max = 180.dp) else Modifier.weight(0.6f)) {
+                        TextButton(onClick = { sourceMenuOpen = true }) {
+                            Text(
+                                state.source ?: stringResource(R.string.settings_logs_all_sources),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
+                        }
+                        DropdownMenu(expanded = sourceMenuOpen, onDismissRequest = { sourceMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.settings_logs_all_sources)) },
+                                onClick = { viewModel.setLogSource(null); sourceMenuOpen = false }
+                            )
+                            state.sources.forEach { source ->
+                                DropdownMenuItem(
+                                    text = { Text(source) },
+                                    onClick = { viewModel.setLogSource(source); sourceMenuOpen = false }
+                                )
+                            }
                         }
                     }
                 }

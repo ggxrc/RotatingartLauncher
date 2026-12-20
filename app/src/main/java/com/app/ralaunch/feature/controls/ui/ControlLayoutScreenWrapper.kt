@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.controls.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
+
 import com.app.ralaunch.core.theme.AppTokens
 import com.app.ralaunch.core.ui.component.surfaceFill
 import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
@@ -197,61 +199,53 @@ private fun ControlLayoutScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        // 双栏布局
-        Row(modifier = Modifier.fillMaxSize()) {
-            // 左侧：布局列表
-            Column(
-                modifier = Modifier
-                    .width(320.dp)
-                    .fillMaxHeight()
-                    .background(com.app.ralaunch.core.ui.component.surfaceFill())
-            ) {
-            com.app.ralaunch.core.ui.component.PageTitle(text = stringResource(R.string.main_control_layout))
-            LayoutListPanel(
-                layouts = layouts,
-                selectedPackId = selectedPackId,
-                quickSwitchIds = quickSwitchIds,
-                selectedLayout = selectedLayout,
-                showMoreMenu = showMoreMenu,
-                onLayoutSelect = onLayoutSelect,
-                onLayoutClick = onLayoutClick,
-                onSetDefault = onSetDefault,
-                onShowMoreMenu = onShowMoreMenu,
-                onDismissMoreMenu = onDismissMoreMenu,
-                onRenameClick = onRenameClick,
-                onDeleteClick = onDeleteClick,
-                onExportClick = onExportClick,
-                onCreateClick = onCreateClick,
-                onOpenStore = onOpenStore,
-                onImportClick = onImportClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            )
+        AdaptiveListDetail(
+            detailAvailable = selectedLayout != null,
+            listWidth = 320.dp,
+            list = { paneModifier, openDetail ->
+                Column(
+                    modifier = paneModifier
+                        .background(com.app.ralaunch.core.ui.component.surfaceFill())
+                ) {
+                    com.app.ralaunch.core.ui.component.PageTitle(text = stringResource(R.string.main_control_layout))
+                    LayoutListPanel(
+                        layouts = layouts,
+                        selectedPackId = selectedPackId,
+                        quickSwitchIds = quickSwitchIds,
+                        selectedLayout = selectedLayout,
+                        showMoreMenu = showMoreMenu,
+                        onLayoutSelect = { onLayoutSelect(it); openDetail() },
+                        onLayoutClick = onLayoutClick,
+                        onSetDefault = onSetDefault,
+                        onShowMoreMenu = onShowMoreMenu,
+                        onDismissMoreMenu = onDismissMoreMenu,
+                        onRenameClick = onRenameClick,
+                        onDeleteClick = onDeleteClick,
+                        onExportClick = onExportClick,
+                        onCreateClick = onCreateClick,
+                        onOpenStore = onOpenStore,
+                        onImportClick = onImportClick,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    )
+                }
+            },
+            detail = { paneModifier ->
+                LayoutDetailPanel(
+                    layout = selectedLayout,
+                    selectedPackId = selectedPackId,
+                    quickSwitchIds = quickSwitchIds,
+                    onEditClick = { selectedLayout?.let { onLayoutClick(it) } },
+                    onSetDefault = { selectedLayout?.let { onSetDefault(it) } },
+                    onToggleQuickSwitch = { enabled ->
+                        selectedLayout?.let { onToggleQuickSwitch(it.id, enabled) }
+                    },
+                    onPreviewClick = { selectedLayout?.let { onPreviewClick(it) } },
+                    modifier = paneModifier
+                )
             }
-
-            // 分隔线
-            VerticalDivider(
-                modifier = Modifier.fillMaxHeight(),
-                color = MaterialTheme.colorScheme.outlineVariant
-            )
-
-            // 右侧：布局详情/预览
-            LayoutDetailPanel(
-                layout = selectedLayout,
-                selectedPackId = selectedPackId,
-                quickSwitchIds = quickSwitchIds,
-                onEditClick = { selectedLayout?.let { onLayoutClick(it) } },
-                onSetDefault = { selectedLayout?.let { onSetDefault(it) } },
-                onToggleQuickSwitch = { enabled ->
-                    selectedLayout?.let { onToggleQuickSwitch(it.id, enabled) }
-                },
-                onPreviewClick = { selectedLayout?.let { onPreviewClick(it) } },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-        }
+        )
     }
 
     // 对话框

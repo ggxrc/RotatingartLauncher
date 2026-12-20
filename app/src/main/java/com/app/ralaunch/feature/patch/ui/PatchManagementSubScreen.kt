@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.patch.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
@@ -108,46 +109,48 @@ fun PatchManagementSubScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp)
         ) {
             // 主内容区域 - 横向双栏
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                // 左侧：游戏列表
-                GameListPanel(
-                    games = uiState.games,
-                    selectedIndex = uiState.selectedGameIndex,
-                    onGameSelected = viewModel::selectGame,
-                    modifier = Modifier.weight(1f)
-                )
+            AdaptiveListDetail(
+                detailAvailable = uiState.selectedGame != null,
+                listFraction = 0.5f,
+                list = { paneModifier, openDetail ->
+                    // 左侧：游戏列表
+                    GameListPanel(
+                        games = uiState.games,
+                        selectedIndex = uiState.selectedGameIndex,
+                        onGameSelected = { game, index -> viewModel.selectGame(game, index); openDetail() },
+                        modifier = paneModifier
+                    )
 
-                // 右侧：补丁列表
-                PatchListPanel(
-                    patches = uiState.patches,
-                    selectedGame = uiState.selectedGame,
-                    enabledPatchIds = uiState.enabledPatchIds,
-                    onPatchEnabledChange = { patch, enabled ->
-                        viewModel.setPatchEnabled(patch.manifest.id, enabled)
-                        val statusText = if (enabled) {
-                            context.getString(R.string.patch_enabled)
-                        } else {
-                            context.getString(R.string.patch_disabled)
-                        }
-                        uiState.selectedGame?.let { selectedGame ->
-                            Toast.makeText(
-                                context,
-                                context.getString(
-                                    R.string.patch_status_changed_message,
-                                    selectedGame.displayedName,
-                                    patch.manifest.name,
-                                    statusText
-                                ),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-            }
+                },
+                detail = { paneModifier ->
+                    PatchListPanel(
+                        patches = uiState.patches,
+                        selectedGame = uiState.selectedGame,
+                        enabledPatchIds = uiState.enabledPatchIds,
+                        onPatchEnabledChange = { patch, enabled ->
+                            viewModel.setPatchEnabled(patch.manifest.id, enabled)
+                            val statusText = if (enabled) {
+                                context.getString(R.string.patch_enabled)
+                            } else {
+                                context.getString(R.string.patch_disabled)
+                            }
+                            uiState.selectedGame?.let { selectedGame ->
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.patch_status_changed_message,
+                                        selectedGame.displayedName,
+                                        patch.manifest.name,
+                                        statusText
+                                    ),
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        modifier = paneModifier.padding(start = 8.dp)
+                    )
+                }
+            )
         }
     }
 }

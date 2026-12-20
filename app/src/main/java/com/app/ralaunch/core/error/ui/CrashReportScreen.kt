@@ -1,5 +1,6 @@
 package com.app.ralaunch.core.error.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveSplit
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -79,147 +80,144 @@ fun CrashReportScreen(
                 )
             )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // 左侧 - 错误概览
-            Column(
-                modifier = Modifier
-                    .weight(0.35f)
-                    .fillMaxHeight()
-            ) {
-                val leftPaneScrollState = rememberScrollState()
-
+        AdaptiveSplit(
+            modifier = Modifier.fillMaxSize().padding(16.dp),
+            firstFraction = 0.35f,
+            compactFirstFraction = 0.55f,
+            first = { paneModifier, _ ->
+                // 左侧 - 错误概览
                 Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(leftPaneScrollState)
+                    modifier = paneModifier
                 ) {
-                    // 错误标题卡片
-                    ErrorHeaderCard(parsedInfo)
+                    val leftPaneScrollState = rememberScrollState()
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(leftPaneScrollState)
+                    ) {
+                        // 错误标题卡片
+                        ErrorHeaderCard(parsedInfo)
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        // 设备信息卡片
+                        DeviceInfoCard(parsedInfo)
+                    }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // 设备信息卡片
-                    DeviceInfoCard(parsedInfo)
+                    // 操作按钮
+                    ActionButtons(
+                        onShare = { shareLog(context, errorDetails, stackTrace) },
+                        onReturnToApp = onReturnToApp,
+                        onRestart = onRestart,
+                        onClose = onClose
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // 操作按钮
-                ActionButtons(
-                    onShare = { shareLog(context, errorDetails, stackTrace) },
-                    onReturnToApp = onReturnToApp,
-                    onRestart = onRestart,
-                    onClose = onClose
-                )
-            }
-
-            // 右侧 - 详细日志
-            Column(
-                modifier = Modifier
-                    .weight(0.65f)
-                    .fillMaxHeight()
-            ) {
-                // 堆栈跟踪卡片
-                Card(
-                    modifier = Modifier.fillMaxSize(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    shape = RoundedCornerShape(12.dp)
+            },
+            second = { paneModifier, _ ->
+                Column(
+                    modifier = paneModifier
                 ) {
-                    Column(modifier = Modifier.fillMaxSize()) {
-                        // 标题栏
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = stringResource(R.string.crash_details_log_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-
-                            Spacer(modifier = Modifier.weight(1f))
-
-                            // 展开/收起按钮
-                            IconButton(
-                                onClick = { stackTraceExpanded = !stackTraceExpanded },
-                                modifier = Modifier.size(32.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = if (stackTraceExpanded) {
-                                        stringResource(R.string.crash_collapse)
-                                    } else {
-                                        stringResource(R.string.crash_expand)
-                                    },
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.rotate(rotationAngle)
-                                )
-                            }
-                        }
-
-                        // 日志内容
-                        AnimatedVisibility(
-                            visible = stackTraceExpanded,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut()
-                        ) {
-                            Box(
+                    // 堆栈跟踪卡片
+                    Card(
+                        modifier = Modifier.fillMaxSize(),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            // 标题栏
+                            Row(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(MaterialTheme.colorScheme.background)
-                                    .padding(1.dp)
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val scrollState = rememberScrollState()
-                                val horizontalScrollState = rememberScrollState()
+                                Text(
+                                    text = stringResource(R.string.crash_details_log_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
 
-                                Column(
+                                Spacer(modifier = Modifier.weight(1f))
+
+                                // 展开/收起按钮
+                                IconButton(
+                                    onClick = { stackTraceExpanded = !stackTraceExpanded },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = if (stackTraceExpanded) {
+                                            stringResource(R.string.crash_collapse)
+                                        } else {
+                                            stringResource(R.string.crash_expand)
+                                        },
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.rotate(rotationAngle)
+                                    )
+                                }
+                            }
+
+                            // 日志内容
+                            AnimatedVisibility(
+                                visible = stackTraceExpanded,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut()
+                            ) {
+                                Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .verticalScroll(scrollState)
-                                        .horizontalScroll(horizontalScrollState)
-                                        .padding(12.dp)
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .padding(1.dp)
                                 ) {
-                                    // 错误信息部分
-                                    if (!parsedInfo.errorType.isNullOrEmpty() || !parsedInfo.errorMessage.isNullOrEmpty()) {
-                                        val errorTypeLabel = stringResource(R.string.crash_error_type_label)
-                                        val errorMessageLabel = stringResource(R.string.crash_error_message_label)
-                                        val exitCodeLabel = stringResource(R.string.crash_exit_code_label)
-                                        LogSection(
-                                            title = stringResource(R.string.crash_error_info_title),
-                                            content = buildString {
-                                                parsedInfo.errorType?.let { append("$errorTypeLabel: $it\n") }
-                                                parsedInfo.errorMessage?.let { append("$errorMessageLabel: $it\n") }
-                                                parsedInfo.exitCode?.let { append("$exitCodeLabel: $it") }
-                                            },
-                                            color = MaterialTheme.colorScheme.error
-                                        )
-                                        Spacer(modifier = Modifier.height(16.dp))
-                                    }
+                                    val scrollState = rememberScrollState()
+                                    val horizontalScrollState = rememberScrollState()
 
-                                    // 堆栈跟踪
-                                    if (!stackTrace.isNullOrEmpty()) {
-                                        LogSection(
-                                            title = stringResource(R.string.crash_stacktrace_title),
-                                            content = stackTrace,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    } else {
-                                        Text(
-                                            text = stringResource(R.string.crash_no_stacktrace),
-                                            color = MaterialTheme.colorScheme.outline,
-                                            fontFamily = FontFamily.Monospace,
-                                            fontSize = 13.sp
-                                        )
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .verticalScroll(scrollState)
+                                            .horizontalScroll(horizontalScrollState)
+                                            .padding(12.dp)
+                                    ) {
+                                        // 错误信息部分
+                                        if (!parsedInfo.errorType.isNullOrEmpty() || !parsedInfo.errorMessage.isNullOrEmpty()) {
+                                            val errorTypeLabel = stringResource(R.string.crash_error_type_label)
+                                            val errorMessageLabel = stringResource(R.string.crash_error_message_label)
+                                            val exitCodeLabel = stringResource(R.string.crash_exit_code_label)
+                                            LogSection(
+                                                title = stringResource(R.string.crash_error_info_title),
+                                                content = buildString {
+                                                    parsedInfo.errorType?.let { append("$errorTypeLabel: $it\n") }
+                                                    parsedInfo.errorMessage?.let { append("$errorMessageLabel: $it\n") }
+                                                    parsedInfo.exitCode?.let { append("$exitCodeLabel: $it") }
+                                                },
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                            Spacer(modifier = Modifier.height(16.dp))
+                                        }
+
+                                        // 堆栈跟踪
+                                        if (!stackTrace.isNullOrEmpty()) {
+                                            LogSection(
+                                                title = stringResource(R.string.crash_stacktrace_title),
+                                                content = stackTrace,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        } else {
+                                            Text(
+                                                text = stringResource(R.string.crash_no_stacktrace),
+                                                color = MaterialTheme.colorScheme.outline,
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 13.sp
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -227,7 +225,7 @@ fun CrashReportScreen(
                     }
                 }
             }
-        }
+        )
     }
 }
 
@@ -449,7 +447,7 @@ private fun ActionButtons(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(stringResource(R.string.crash_share_log), fontSize = 14.sp, maxLines = 1)
+                Text(stringResource(R.string.crash_share_log), style = MaterialTheme.typography.labelLarge, maxLines = 2)
             }
 
             // 返回应用
@@ -469,7 +467,7 @@ private fun ActionButtons(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.crash_return_app), fontSize = 14.sp, maxLines = 1)
+                Text(stringResource(R.string.crash_return_app), style = MaterialTheme.typography.labelLarge, maxLines = 2)
             }
         }
 
@@ -494,7 +492,7 @@ private fun ActionButtons(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.crash_restart_app), fontSize = 14.sp, maxLines = 1)
+                Text(stringResource(R.string.crash_restart_app), style = MaterialTheme.typography.labelLarge, maxLines = 2)
             }
 
             // 关闭应用
@@ -514,7 +512,7 @@ private fun ActionButtons(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(stringResource(R.string.crash_close_app), fontSize = 14.sp, maxLines = 1)
+                Text(stringResource(R.string.crash_close_app), style = MaterialTheme.typography.labelLarge, maxLines = 2)
             }
         }
     }

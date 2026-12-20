@@ -1,5 +1,9 @@
 package com.app.ralaunch.feature.controls.packs.ui
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
 import android.app.Activity
 import android.widget.Toast
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -33,6 +37,7 @@ fun ControlStoreScreenWrapper(
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedPack by remember { mutableStateOf<ControlPackItem?>(null) }
+    var packToDelete by remember { mutableStateOf<ControlPackItem?>(null) }
     
     // 获取仓库 URL
     val repoUrl = remember { ControlPackRepositoryService.getDefaultRepoUrl(context) }
@@ -47,7 +52,7 @@ fun ControlStoreScreenWrapper(
             onDownloadClick = { viewModel.downloadPack(it) },
             onUpdateClick = { viewModel.downloadPack(it) },
             onApplyClick = { applyPack(context, viewModel, it) },
-            onDeleteClick = { confirmDeletePack(context, viewModel, it) }
+            onDeleteClick = { packToDelete = it }
         )
 
         // 预览对话框
@@ -59,7 +64,26 @@ fun ControlStoreScreenWrapper(
                 onDownloadClick = { viewModel.downloadPack(pack) },
                 onUpdateClick = { viewModel.downloadPack(pack) },
                 onApplyClick = { applyPack(context, viewModel, pack) },
-                onDeleteClick = { confirmDeletePack(context, viewModel, pack) }
+                onDeleteClick = { packToDelete = pack }
+            )
+        }
+        packToDelete?.let { pack ->
+            AlertDialog(
+                onDismissRequest = { packToDelete = null },
+                title = { Text(stringResource(R.string.pack_delete_title)) },
+                text = { Text(stringResource(R.string.pack_delete_confirm, pack.info.name)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmDeletePack(context, viewModel, pack)
+                        packToDelete = null
+                        selectedPack = null
+                    }) { Text(stringResource(R.string.delete)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { packToDelete = null }) {
+                        Text(stringResource(R.string.cancel))
+                    }
+                }
             )
         }
     }
@@ -91,7 +115,6 @@ private fun confirmDeletePack(
     viewModel: ControlPackViewModel,
     item: ControlPackItem
 ) {
-    // 简化：直接删除，实际可改为 Compose Dialog
     val success = viewModel.deletePack(item)
     if (success) {
         Toast.makeText(

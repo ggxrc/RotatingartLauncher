@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.settings.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
+
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.selectable
@@ -69,61 +71,37 @@ fun SettingsScreenContent(
     modifier: Modifier = Modifier,
     categoryContent: @Composable (SettingsCategory) -> Unit = {}
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color.Transparent)
-    ) {
-        // 左侧分类列表 - 毛玻璃面板
-        AppPanel(
-            modifier = Modifier
-                .width(320.dp)
-                .fillMaxHeight()
-        ) {
-            SettingsCategoryList(
-                currentCategory = currentCategory,
-                onCategoryClick = onCategoryClick,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        // 分隔线
-        VerticalDivider(
-            modifier = Modifier.fillMaxHeight(),
-            thickness = 1.dp,
-            color = AppTokens.colors.borderSubtle
-        )
-
-        // 右侧内容区域
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            AnimatedContent(
-                targetState = currentCategory,
-                transitionSpec = {
-                    fadeIn(tween(200)) togetherWith fadeOut(tween(150))
-                },
-                label = "settings_content"
-            ) { category ->
-                if (category != null) {
-                    categoryContent(category)
+    AdaptiveListDetail(
+        modifier = modifier,
+        detailAvailable = currentCategory != null,
+        listWidth = 320.dp,
+        initiallyOpen = currentCategory == SettingsCategory.CONNECTIONS,
+        list = { paneModifier, openDetail ->
+            AppPanel(modifier = paneModifier) {
+                SettingsCategoryList(
+                    currentCategory = currentCategory,
+                    onCategoryClick = {
+                        onCategoryClick(it)
+                        openDetail()
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        },
+        detail = { paneModifier ->
+            Box(paneModifier) {
+                if (currentCategory != null) {
+                    categoryContent(currentCategory)
                 } else {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = stringResource(R.string.settings_select_category_prompt),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = AppTokens.colors.textMuted
-                        )
-                    }
+                    Text(
+                        text = stringResource(R.string.settings_select_category_prompt),
+                        color = AppTokens.colors.textMuted,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
                 }
             }
         }
-    }
+    )
 }
 
 /**

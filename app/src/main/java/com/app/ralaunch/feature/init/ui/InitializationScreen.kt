@@ -1,5 +1,9 @@
 package com.app.ralaunch.feature.init.ui
 
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.safeDrawingPadding
+import com.app.ralaunch.core.ui.component.AdaptiveSplit
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -108,6 +112,7 @@ fun InitializationScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.background)
+            .safeDrawingPadding()
     ) {
         AnimatedContent(
             targetState = currentPage,
@@ -133,6 +138,7 @@ fun InitializationScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LegalPage(
     palette: InitPalette,
@@ -141,79 +147,77 @@ private fun LegalPage(
     onDecline: () -> Unit,
     onOpenOfficialDownload: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Surface(
-            modifier = Modifier
-                .weight(0.38f)
-                .fillMaxHeight(),
-            shape = RoundedCornerShape(20.dp),
-            color = palette.cardSoft,
-            border = BorderStroke(1.dp, palette.border)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+    AdaptiveSplit(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        firstFraction = 0.38f,
+        compactFirstFraction = 0.24f,
+        gap = 12.dp,
+        first = { paneModifier, compact ->
+            Surface(
+                modifier = paneModifier,
+                shape = RoundedCornerShape(20.dp),
+                color = palette.cardSoft,
+                border = BorderStroke(1.dp, palette.border)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_init_logo),
-                    contentDescription = null,
-                    modifier = Modifier.size(76.dp),
-                    contentScale = ContentScale.Fit
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Text(stringResource(R.string.main_splash_brand), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.app_version, appVersionName),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        Surface(
-            modifier = Modifier
-                .weight(0.62f)
-                .fillMaxHeight(),
-            shape = RoundedCornerShape(20.dp),
-            color = palette.card,
-            border = BorderStroke(1.dp, palette.border)
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-                Text(stringResource(R.string.init_legal_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Spacer(modifier = Modifier.height(10.dp))
-                Text(
-                    text = stringResource(R.string.init_legal_terms),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(
-                    onClick = onOpenOfficialDownload,
-                    colors = ButtonDefaults.textButtonColors(contentColor = palette.primaryAction)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Text(stringResource(R.string.init_legal_official_download))
+                    Image(
+                        painter = painterResource(R.drawable.ic_init_logo),
+                        contentDescription = null,
+                        modifier = Modifier.size(if (compact) 44.dp else 76.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(stringResource(R.string.main_splash_brand), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        stringResource(R.string.app_version, appVersionName),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-                HorizontalDivider(color = palette.border)
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    OutlinedButton(onClick = onDecline, border = BorderStroke(1.dp, palette.border)) { Text(stringResource(R.string.init_exit)) }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Button(
-                        onClick = onAccept,
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAction, contentColor = palette.primaryActionText)
-                    ) { Text(stringResource(R.string.init_accept_and_continue)) }
+            }
+
+        },
+        second = { paneModifier, _ ->
+            Surface(
+                modifier = paneModifier,
+                shape = RoundedCornerShape(20.dp),
+                color = palette.card,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+                    Text(stringResource(R.string.init_legal_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.init_legal_terms),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    TextButton(
+                        onClick = onOpenOfficialDownload,
+                        colors = ButtonDefaults.textButtonColors(contentColor = palette.primaryAction)
+                    ) {
+                        Text(stringResource(R.string.init_legal_official_download))
+                    }
+                    HorizontalDivider(color = palette.border)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                        OutlinedButton(onClick = onDecline, border = BorderStroke(1.dp, palette.border)) { Text(stringResource(R.string.init_exit)) }
+                        Button(
+                            onClick = onAccept,
+                            colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAction, contentColor = palette.primaryActionText)
+                        ) { Text(stringResource(R.string.init_accept_and_continue)) }
+                    }
                 }
             }
         }
-    }
+    )
 }
 
 @Composable
@@ -223,115 +227,118 @@ private fun SetupPage(
     onRequestPermissions: () -> Unit,
     onStartExtraction: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxSize().padding(24.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Surface(
-            modifier = Modifier.weight(0.42f).fillMaxHeight(),
-            shape = RoundedCornerShape(20.dp),
-            color = palette.card,
-            border = BorderStroke(1.dp, palette.border)
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.init_runtime_components_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(
-                    text = if (uiState.isExtracting) stringResource(R.string.init_installing) else stringResource(R.string.init_click_to_start),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LinearProgressIndicator(
-                    progress = { uiState.overallProgress.coerceIn(0, 100) / 100f },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(RoundedCornerShape(6.dp)),
-                    color = palette.overallProgress,
-                    trackColor = palette.overallProgressTrack
-                )
-                Text(
-                    "${uiState.overallProgress.coerceIn(0, 100)}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.overallProgress
-                )
-                Text(
-                    text = uiState.statusMessage.ifBlank { stringResource(R.string.init_runtime_components_hint) },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                uiState.error?.takeIf { it.isNotBlank() }?.let { error ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer,
-                        contentColor = MaterialTheme.colorScheme.onErrorContainer
-                    ) {
-                        Text(
-                            text = error,
-                            modifier = Modifier.padding(12.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 4,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (!uiState.hasPermissions) {
-                    FilledTonalButton(
-                        onClick = onRequestPermissions,
-                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.softAction, contentColor = palette.softActionText)
-                    ) { Text(stringResource(R.string.init_grant_permissions)) }
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Button(
-                    onClick = onStartExtraction,
-                    enabled = uiState.hasPermissions && !uiState.isExtracting && !uiState.isComplete,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAction, contentColor = palette.primaryActionText)
-                ) { Text(stringResource(R.string.init_start_install)) }
-            }
-        }
-
-        Surface(
-            modifier = Modifier.weight(0.58f).fillMaxHeight(),
-            shape = RoundedCornerShape(20.dp),
-            color = palette.cardSoft,
-            border = BorderStroke(1.dp, palette.border)
-        ) {
-            Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.init_runtime_components_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    uiState.components.forEach { component ->
+    AdaptiveSplit(
+        modifier = Modifier.fillMaxSize().padding(16.dp),
+        firstFraction = 0.42f,
+        compactFirstFraction = 0.55f,
+        first = { paneModifier, _ ->
+            Surface(
+                modifier = paneModifier,
+                shape = RoundedCornerShape(20.dp),
+                color = palette.card,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.init_runtime_components_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (uiState.isExtracting) stringResource(R.string.init_installing) else stringResource(R.string.init_click_to_start),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    LinearProgressIndicator(
+                        progress = { uiState.overallProgress.coerceIn(0, 100) / 100f },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(10.dp)
+                            .clip(RoundedCornerShape(6.dp)),
+                        color = palette.overallProgress,
+                        trackColor = palette.overallProgressTrack
+                    )
+                    Text(
+                        "${uiState.overallProgress.coerceIn(0, 100)}%",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = palette.overallProgress
+                    )
+                    Text(
+                        text = uiState.statusMessage.ifBlank { stringResource(R.string.init_runtime_components_hint) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    uiState.error?.takeIf { it.isNotBlank() }?.let { error ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            color = palette.card,
-                            border = BorderStroke(1.dp, palette.border)
+                            color = MaterialTheme.colorScheme.errorContainer,
+                            contentColor = MaterialTheme.colorScheme.onErrorContainer
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = if (component.name == "dotnet") stringResource(R.string.asset_check_component_dotnet_runtime) else component.name,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(component.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                LinearProgressIndicator(
-                                    progress = { if (component.isInstalled) 1f else component.progress.coerceIn(0, 100) / 100f },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(2.dp)),
-                                    color = palette.componentProgress,
-                                    trackColor = palette.componentProgressTrack
-                                )
+                            Text(
+                                text = error,
+                                modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (!uiState.hasPermissions) {
+                        FilledTonalButton(
+                            onClick = onRequestPermissions,
+                            colors = ButtonDefaults.filledTonalButtonColors(containerColor = palette.softAction, contentColor = palette.softActionText)
+                        ) { Text(stringResource(R.string.init_grant_permissions)) }
+                    }
+                    Button(
+                        onClick = onStartExtraction,
+                        enabled = uiState.hasPermissions && !uiState.isExtracting && !uiState.isComplete,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = palette.primaryAction, contentColor = palette.primaryActionText)
+                    ) { Text(stringResource(R.string.init_start_install)) }
+                }
+            }
+
+        },
+        second = { paneModifier, _ ->
+            Surface(
+                modifier = paneModifier,
+                shape = RoundedCornerShape(20.dp),
+                color = palette.cardSoft,
+                border = BorderStroke(1.dp, palette.border)
+            ) {
+                Column(modifier = Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.init_runtime_components_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        uiState.components.forEach { component ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                color = palette.card,
+                                border = BorderStroke(1.dp, palette.border)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = if (component.name == "dotnet") stringResource(R.string.asset_check_component_dotnet_runtime) else component.name,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    Text(component.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    LinearProgressIndicator(
+                                        progress = { if (component.isInstalled) 1f else component.progress.coerceIn(0, 100) / 100f },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(4.dp)
+                                            .clip(RoundedCornerShape(2.dp)),
+                                        color = palette.componentProgress,
+                                        trackColor = palette.componentProgressTrack
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
         }
-    }
+    )
 }
 
 @Preview(showBackground = true, widthDp = 800, heightDp = 420)

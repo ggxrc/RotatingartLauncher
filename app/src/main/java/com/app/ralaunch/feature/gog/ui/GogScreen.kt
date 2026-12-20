@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.gog.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
+
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -149,46 +151,40 @@ private fun GogLoggedInContent(
             modifier = Modifier.padding(16.dp)
         )
 
-        // 双栏布局
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-        ) {
-            // 左侧：搜索栏 + 游戏网格
-            Column(
-                modifier = Modifier
-                    .weight(0.55f)
-                    .fillMaxHeight()
-            ) {
-                GogSearchBar(
-                    query = uiState.searchQuery,
-                    onQueryChange = onSearchQueryChange
-                )
+        AdaptiveListDetail(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            detailAvailable = selectedGame != null,
+            listFraction = 0.55f,
+            list = { paneModifier, openDetail ->
+                Column(
+                    modifier = paneModifier
+                ) {
+                    GogSearchBar(
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange
+                    )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                GogGameGrid(
-                    games = uiState.filteredGames,
-                    selectedGame = selectedGame,
-                    onGameClick = { game ->
-                        selectedGame = game
-                    },
-                    modifier = Modifier.weight(1f)
+                    GogGameGrid(
+                        games = uiState.filteredGames,
+                        selectedGame = selectedGame,
+                        onGameClick = { game ->
+                            selectedGame = game
+                            openDetail()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            },
+            detail = { paneModifier ->
+                GogGameDetailPanel(
+                    game = selectedGame,
+                    onDownloadClick = { selectedGame?.let { onGameClick(it) } },
+                    modifier = paneModifier
+                        .padding(bottom = 16.dp)
                 )
             }
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            // 右侧：游戏详情面板
-            GogGameDetailPanel(
-                game = selectedGame,
-                onDownloadClick = { selectedGame?.let { onGameClick(it) } },
-                modifier = Modifier
-                    .weight(0.45f)
-                    .fillMaxHeight()
-                    .padding(bottom = 16.dp)
-            )
-        }
+        )
     }
 }

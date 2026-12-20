@@ -51,9 +51,9 @@
             android:name=".feature.init.ui.InitializationActivity"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|smallestScreenSize|uiMode"
             android:exported="true"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="unspecified"
             android:theme="@style/FullScreenTheme"
-            android:windowSoftInputMode="adjustPan">
+            android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -65,9 +65,9 @@
             android:name=".feature.main.ui.MainActivityCompose"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|smallestScreenSize|uiMode"
             android:exported="false"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="unspecified"
             android:theme="@style/FullScreenTheme"
-            android:windowSoftInputMode="adjustPan" /> <!-- 添加 GameActivity 声明 -->
+            android:windowSoftInputMode="adjustResize" /> <!-- 添加 GameActivity 声明 -->
         <!-- SDL2 Android 游戏运行界面：在 :game 进程内运行，
              使用 org.libsdl.app2 的 SDL2 Java 胶水层。 -->
         <activity
@@ -120,7 +120,7 @@
             android:exported="false"
             android:theme="@style/Theme.raLaunch"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|smallestScreenSize|uiMode" />
 
         <!-- 赞助商展示页面 -->
@@ -128,7 +128,7 @@
             android:name=".feature.sponsor.ui.SponsorsActivity"
             android:exported="false"
             android:theme="@style/Theme.raLaunch"
-            android:screenOrientation="sensorLandscape"
+            android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|smallestScreenSize|uiMode" />
 
         <!-- EasyTier VPN 服务 (联机功能) -->

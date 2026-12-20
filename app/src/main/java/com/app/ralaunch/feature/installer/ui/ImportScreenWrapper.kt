@@ -1,5 +1,6 @@
 package com.app.ralaunch.feature.installer.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveSplit
 import com.app.ralaunch.core.theme.AppTokens
 import com.app.ralaunch.core.theme.AppRadius
 import com.app.ralaunch.core.ui.component.AppCard
@@ -100,277 +101,271 @@ private fun ModernImportScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // 主内容 - 双栏布局
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = 24.dp, top = 16.dp, end = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp) // design.md §5 gutter
-        ) {
-            // ===== 左侧面板 - 引导信息 =====
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                AnimatedContent(
-                    targetState = isImporting,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith
-                            (fadeOut() + scaleOut(targetScale = 1.04f))
-                    },
-                    label = "import_left_panel_switch"
-                ) { importing ->
-                    if (importing) {
-                        ImportProgressPanel(
-                            importProgress = importProgress,
-                            importStatus = importStatus,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                    } else {
-                        Column(modifier = Modifier.fillMaxSize()) {
-                            // 上部：标题
-                            // the screen already pads 24 dp, so the title sits on the shared 24 dp line
-                            com.app.ralaunch.core.ui.component.PageTitle(
-                                text = stringResource(R.string.main_import_game),
-                                contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp)
+        AdaptiveSplit(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
+            firstFraction = 0.45f,
+            compactFirstFraction = 0.38f,
+            first = { paneModifier, _ ->
+                Column(paneModifier) {
+                    AnimatedContent(
+                        targetState = isImporting,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            (fadeIn() + scaleIn(initialScale = 0.96f)) togetherWith
+                                (fadeOut() + scaleOut(targetScale = 1.04f))
+                        },
+                        label = "import_left_panel_switch"
+                    ) { importing ->
+                        if (importing) {
+                            ImportProgressPanel(
+                                importProgress = importProgress,
+                                importStatus = importStatus,
+                                modifier = Modifier.fillMaxSize()
                             )
+                        } else {
+                            Column(modifier = Modifier.fillMaxSize()) {
+                                // 上部：标题
+                                // the screen already pads 24 dp, so the title sits on the shared 24 dp line
+                                com.app.ralaunch.core.ui.component.PageTitle(
+                                    text = stringResource(R.string.main_import_game),
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 12.dp)
+                                )
 
-                            // 检测结果（选择文件后显示）
-                            val displayName = detectedModLoaderId ?: detectedGameId
-                            val displayLabel = if (detectedModLoaderId != null) {
-                                stringResource(R.string.import_detected_modloader_label)
-                            } else {
-                                stringResource(R.string.import_detected_game_label)
-                            }
+                                // 检测结果（选择文件后显示）
+                                val displayName = detectedModLoaderId ?: detectedGameId
+                                val displayLabel = if (detectedModLoaderId != null) {
+                                    stringResource(R.string.import_detected_modloader_label)
+                                } else {
+                                    stringResource(R.string.import_detected_game_label)
+                                }
 
-                            AnimatedVisibility(
-                                visible = displayName != null,
-                                enter = fadeIn() + scaleIn(),
-                                exit = fadeOut() + scaleOut()
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 12.dp),
-                                    shape = RoundedCornerShape(16.dp),
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    tonalElevation = 2.dp
+                                AnimatedVisibility(
+                                    visible = displayName != null,
+                                    enter = fadeIn() + scaleIn(),
+                                    exit = fadeOut() + scaleOut()
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Surface(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(bottom = 12.dp),
+                                        shape = RoundedCornerShape(16.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        tonalElevation = 2.dp
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Default.CheckCircle,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(28.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(12.dp))
-                                        Column {
-                                            Text(
-                                                text = displayLabel,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        Row(
+                                            modifier = Modifier.padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.CheckCircle,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.size(28.dp)
                                             )
-                                            Text(
-                                                text = displayName ?: "",
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                                            )
+                                            Spacer(modifier = Modifier.width(12.dp))
+                                            Column {
+                                                Text(
+                                                    text = displayLabel,
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                                Text(
+                                                    text = displayName ?: "",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                                )
+                                            }
                                         }
                                     }
                                 }
-                            }
 
-                            // 中部：引导教程（可滚动）
-                            val guideScrollState = rememberScrollState()
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .verticalScroll(guideScrollState),
-                                verticalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                // Step 1: 购买游戏
-                                ImportGuideSection(
-                                    title = stringResource(R.string.import_guide_step1_title),
-                                    icon = Icons.Outlined.ShoppingCart,
-                                    steps = listOf(
-                                        stringResource(R.string.import_guide_step1_item1),
-                                        stringResource(R.string.import_guide_step1_item2),
-                                        stringResource(R.string.import_guide_step1_item3)
+                                // 中部：引导教程（可滚动）
+                                val guideScrollState = rememberScrollState()
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .verticalScroll(guideScrollState),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                                ) {
+                                    // Step 1: 购买游戏
+                                    ImportGuideSection(
+                                        title = stringResource(R.string.import_guide_step1_title),
+                                        icon = Icons.Outlined.ShoppingCart,
+                                        steps = listOf(
+                                            stringResource(R.string.import_guide_step1_item1),
+                                            stringResource(R.string.import_guide_step1_item2),
+                                            stringResource(R.string.import_guide_step1_item3)
+                                        )
                                     )
-                                )
 
-                                // Step 2: 下载游戏
-                                ImportGuideSection(
-                                    title = stringResource(R.string.import_guide_step2_title),
-                                    icon = Icons.Outlined.CloudDownload,
-                                    steps = listOf(
-                                        stringResource(R.string.import_guide_step2_item1),
-                                        stringResource(R.string.import_guide_step2_item2),
-                                        stringResource(R.string.import_guide_step2_item3),
-                                        stringResource(R.string.import_guide_step2_item4)
-                                    ),
-                                    imageResId = R.drawable.guide_gog_download,
-                                    // the GOG download panel only: no page background around it
-                                    imageCrop = androidx.compose.ui.geometry.Rect(0.0625f, 0.351f, 0.9677f, 1f)
-                                )
-
-                                // Step 3: 模组加载器（可选）
-                                ImportGuideSection(
-                                    title = stringResource(R.string.import_guide_step3_title),
-                                    icon = Icons.Outlined.Build,
-                                    steps = listOf(
-                                        stringResource(R.string.import_guide_step3_item1),
-                                        stringResource(R.string.import_guide_step3_item2),
-                                        stringResource(R.string.import_guide_step3_item3),
-                                        "",
-                                        stringResource(R.string.import_guide_step3_item4),
-                                        stringResource(R.string.import_guide_step3_item5),
-                                        stringResource(R.string.import_guide_step3_item6)
-                                    ),
-                                    imageResId = R.drawable.guide_tmodloader_download,
-                                    // the release's asset list, inside the page border
-                                    imageCrop = androidx.compose.ui.geometry.Rect(0.02f, 0.42f, 0.94f, 0.885f)
-                                )
-
-                                // Step 4: 导入到启动器
-                                ImportGuideSection(
-                                    title = stringResource(R.string.import_guide_step4_title),
-                                    icon = Icons.Outlined.InstallMobile,
-                                    steps = listOf(
-                                        stringResource(R.string.import_guide_step4_item1),
-                                        stringResource(R.string.import_guide_step4_item2),
-                                        stringResource(R.string.import_guide_step4_item3),
-                                        stringResource(R.string.import_guide_step4_item4),
-                                        stringResource(R.string.import_guide_step4_item5)
+                                    // Step 2: 下载游戏
+                                    ImportGuideSection(
+                                        title = stringResource(R.string.import_guide_step2_title),
+                                        icon = Icons.Outlined.CloudDownload,
+                                        steps = listOf(
+                                            stringResource(R.string.import_guide_step2_item1),
+                                            stringResource(R.string.import_guide_step2_item2),
+                                            stringResource(R.string.import_guide_step2_item3),
+                                            stringResource(R.string.import_guide_step2_item4)
+                                        ),
+                                        imageResId = R.drawable.guide_gog_download,
+                                        // the GOG download panel only: no page background around it
+                                        imageCrop = androidx.compose.ui.geometry.Rect(0.0625f, 0.351f, 0.9677f, 1f)
                                     )
-                                )
-                                // the page's bottom margin lives inside the scroll, so content scrolls to the edge
-                                Spacer(modifier = Modifier.height(8.dp))
+
+                                    // Step 3: 模组加载器（可选）
+                                    ImportGuideSection(
+                                        title = stringResource(R.string.import_guide_step3_title),
+                                        icon = Icons.Outlined.Build,
+                                        steps = listOf(
+                                            stringResource(R.string.import_guide_step3_item1),
+                                            stringResource(R.string.import_guide_step3_item2),
+                                            stringResource(R.string.import_guide_step3_item3),
+                                            "",
+                                            stringResource(R.string.import_guide_step3_item4),
+                                            stringResource(R.string.import_guide_step3_item5),
+                                            stringResource(R.string.import_guide_step3_item6)
+                                        ),
+                                        imageResId = R.drawable.guide_tmodloader_download,
+                                        // the release's asset list, inside the page border
+                                        imageCrop = androidx.compose.ui.geometry.Rect(0.02f, 0.42f, 0.94f, 0.885f)
+                                    )
+
+                                    // Step 4: 导入到启动器
+                                    ImportGuideSection(
+                                        title = stringResource(R.string.import_guide_step4_title),
+                                        icon = Icons.Outlined.InstallMobile,
+                                        steps = listOf(
+                                            stringResource(R.string.import_guide_step4_item1),
+                                            stringResource(R.string.import_guide_step4_item2),
+                                            stringResource(R.string.import_guide_step4_item3),
+                                            stringResource(R.string.import_guide_step4_item4),
+                                            stringResource(R.string.import_guide_step4_item5)
+                                        )
+                                    )
+                                    // the page's bottom margin lives inside the scroll, so content scrolls to the edge
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // ===== 右侧面板 - 操作区域 =====
-            // Top-aligned with the first guide card (title line 28 dp + 12 dp gap).
-            Column(
-                modifier = Modifier
-                    .weight(1.2f)
-                    .fillMaxHeight()
-                    .padding(top = 38.dp), // headlineSmall line (26) + PageTitle bottom (12)
-                verticalArrangement = Arrangement.Top
-            ) {
-                // 游戏文件卡片
-                ModernFileCard(
-                    title = stringResource(R.string.import_game_file),
-                    subtitle = if (gameFilePath != null) File(gameFilePath).name else stringResource(R.string.import_game_file_subtitle_hint),
-                    icon = Icons.Outlined.SportsEsports,
-                    isSelected = gameFilePath != null,
-                    isPrimary = true,
-                    onClick = onSelectGameFile,
-                    enabled = !isImporting
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // 模组加载器卡片
-                ModernFileCard(
-                    title = stringResource(R.string.import_modloader_file),
-                    subtitle = if (modLoaderFilePath != null) File(modLoaderFilePath).name else stringResource(R.string.import_modloader_subtitle_hint),
-                    icon = Icons.Outlined.Build,
-                    isSelected = modLoaderFilePath != null,
-                    isPrimary = false,
-                    badge = stringResource(R.string.import_optional_badge),
-                    onClick = onSelectModLoader,
-                    enabled = !isImporting
-                )
-
-                // 错误显示
-                AnimatedVisibility(
-                    visible = errorMessage != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+            },
+            second = { paneModifier, compact ->
+                Column(
+                    modifier = paneModifier
+                        .padding(top = if (compact) 0.dp else 38.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.Top
                 ) {
-                    Surface(
+                    // 游戏文件卡片
+                    ModernFileCard(
+                        title = stringResource(R.string.import_game_file),
+                        subtitle = if (gameFilePath != null) File(gameFilePath).name else stringResource(R.string.import_game_file_subtitle_hint),
+                        icon = Icons.Outlined.SportsEsports,
+                        isSelected = gameFilePath != null,
+                        isPrimary = true,
+                        onClick = onSelectGameFile,
+                        enabled = !isImporting
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // 模组加载器卡片
+                    ModernFileCard(
+                        title = stringResource(R.string.import_modloader_file),
+                        subtitle = if (modLoaderFilePath != null) File(modLoaderFilePath).name else stringResource(R.string.import_modloader_subtitle_hint),
+                        icon = Icons.Outlined.Build,
+                        isSelected = modLoaderFilePath != null,
+                        isPrimary = false,
+                        badge = stringResource(R.string.import_optional_badge),
+                        onClick = onSelectModLoader,
+                        enabled = !isImporting
+                    )
+
+                    // 错误显示
+                    AnimatedVisibility(
+                        visible = errorMessage != null,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.errorContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(16.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.Error,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = errorMessage ?: "",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onErrorContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(onClick = onDismissError) {
+                                    Icon(
+                                        Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.close),
+                                        tint = MaterialTheme.colorScheme.onErrorContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    // 导入按钮
+                    Button(
+                        onClick = onStartImport,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 16.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.errorContainer
+                            .height(48.dp),
+                        enabled = !isImporting && hasFiles,
+                        shape = AppRadius.pill,
+                        colors = appPrimaryButtonColors()
                     ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.Error,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.error
+                        if (isImporting) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = ProgressIndicatorDefaults.CircularStrokeWidth
                             )
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = errorMessage ?: "",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.weight(1f)
+                                text = stringResource(R.string.import_in_progress_percent, importProgress),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
                             )
-                            IconButton(onClick = onDismissError) {
-                                Icon(
-                                    Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.close),
-                                    tint = MaterialTheme.colorScheme.onErrorContainer
-                                )
-                            }
+                        } else {
+                            Icon(
+                                Icons.Default.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.import_start),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                     }
                 }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // 导入按钮
-                Button(
-                    onClick = onStartImport,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    enabled = !isImporting && hasFiles,
-                    shape = AppRadius.pill,
-                    colors = appPrimaryButtonColors()
-                ) {
-                    if (isImporting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(24.dp),
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = ProgressIndicatorDefaults.CircularStrokeWidth
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.import_in_progress_percent, importProgress),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    } else {
-                        Icon(
-                            Icons.Default.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = stringResource(R.string.import_start),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
             }
-        }
+        )
     }
 }
 

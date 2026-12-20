@@ -76,7 +76,8 @@ fun GogEmbeddedWebLogin(
         // WebView
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp))
         ) {
             key(darkTheme) {

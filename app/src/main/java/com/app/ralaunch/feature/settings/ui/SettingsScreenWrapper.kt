@@ -1,5 +1,8 @@
 package com.app.ralaunch.feature.settings.ui
 
+import com.app.ralaunch.core.ui.component.appSecondaryButtonBorder
+import com.app.ralaunch.core.ui.component.appSecondaryButtonColors
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -141,10 +144,8 @@ import com.app.ralaunch.feature.settings.vm.SettingsEffect
 import com.app.ralaunch.feature.settings.vm.SettingsEvent
 import com.app.ralaunch.feature.settings.vm.SettingsUiState
 import com.app.ralaunch.feature.settings.vm.SettingsViewModel
-import androidx.compose.foundation.layout.height
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.TextButton
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.ralaunch.feature.gog.ui.components.GogEmbeddedWebLogin
@@ -398,7 +399,9 @@ private fun ConnectionsSettingsPane() {
                 )
                 OutlinedButton(
                     onClick = { showGogLogin = true },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    colors = appSecondaryButtonColors(),
+                    border = appSecondaryButtonBorder()
                 ) {
                     Text(androidStringResource(R.string.steam_login))
                 }
@@ -421,9 +424,10 @@ private fun ConnectionsSettingsPane() {
         AlertDialog(
             onDismissRequest = { showGogLogin = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
+            modifier = Modifier.fillMaxWidth(0.95f),
             title = { Text("GOG") },
             text = {
-                Box(modifier = Modifier.fillMaxWidth().height(560.dp)) {
+                Box(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f)) {
                     GogEmbeddedWebLogin(
                         onLoginSuccess = gogViewModel::onWebLogin,
                         onLoginFailed = gogViewModel::showError

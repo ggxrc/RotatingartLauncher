@@ -72,7 +72,6 @@ class CrashReportActivity : ComponentActivity() {
         } catch (_: Exception) { }
 
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
 
         val stackTrace = intent.getStringExtra(EXTRA_STACK_TRACE)
         val errorDetails = intent.getStringExtra(EXTRA_ERROR_DETAILS)

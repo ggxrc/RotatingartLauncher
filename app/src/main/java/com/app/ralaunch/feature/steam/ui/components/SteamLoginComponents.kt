@@ -1,10 +1,13 @@
 package com.app.ralaunch.feature.steam.ui.components
 
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -40,20 +43,28 @@ import com.app.ralaunch.feature.steam.model.SteamLoginState
 fun SteamLoginForm(onLogin: (String, String) -> Unit) {
     var user by rememberSaveable { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
-    OutlinedTextField(
-        value = user, onValueChange = { user = it }, singleLine = true,
-        label = { Text(stringResource(R.string.steam_username)) },
-        modifier = Modifier.fillMaxWidth()
-    )
-    OutlinedTextField(
-        value = pass, onValueChange = { pass = it }, singleLine = true,
-        label = { Text(stringResource(R.string.steam_password)) },
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth()
-    )
-    Button(onClick = { onLogin(user, pass); pass = "" }, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(R.string.steam_login))
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = user, onValueChange = { user = it }, singleLine = true,
+            label = { Text(stringResource(R.string.steam_username)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = pass, onValueChange = { pass = it }, singleLine = true,
+            label = { Text(stringResource(R.string.steam_password)) },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Button(
+            onClick = { onLogin(user, pass); pass = "" },
+            enabled = user.isNotBlank() && pass.isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            colors = appPrimaryButtonColors()
+        ) {
+            Text(stringResource(R.string.steam_login))
+        }
     }
 }
 

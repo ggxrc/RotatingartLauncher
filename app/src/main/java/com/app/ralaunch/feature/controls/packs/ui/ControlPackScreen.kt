@@ -1,5 +1,9 @@
 package com.app.ralaunch.feature.controls.packs.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -48,9 +52,9 @@ fun ControlPackScreen(
     onDeleteClick: (ControlPackItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     // 使用 "all" 作为默认选中分类
-    var selectedCategoryId by remember { mutableStateOf("all") }
+    var selectedCategoryId by rememberSaveable { mutableStateOf("all") }
 
     // 构建完整分类列表（添加"全部"分类）
     val allCategories = remember(uiState.categories) {
@@ -68,62 +72,91 @@ fun ControlPackScreen(
         }
     }
 
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        // 左侧分类栏
-        CategorySidebar(
-            categories = allCategories,
-            selectedCategoryId = selectedCategoryId,
-            onCategorySelected = { selectedCategoryId = it },
-            modifier = Modifier.width(72.dp)
-        )
-
-        // 右侧内容区域
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-        ) {
-            // 搜索栏
-            SearchBar(
-                query = searchQuery,
-                onQueryChange = {
-                    searchQuery = it
-                    onSearchQueryChange(it)
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-
-            // 内容区域
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .weight(1f)
-            ) {
-                when {
-                    uiState.isLoading -> LoadingState()
-                    uiState.error != null -> ErrorState(
-                        message = uiState.error,
-                        onRetry = onRefresh
-                    )
-                    filteredPacks.isEmpty() -> EmptyState()
-                    else -> PackList(
-                        packs = filteredPacks,
-                        onPackClick = onPackClick,
-                        onDownloadClick = onDownloadClick,
-                        onUpdateClick = onUpdateClick,
-                        onApplyClick = onApplyClick,
-                        onDeleteClick = onDeleteClick
-                    )
+    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        val compact = maxWidth < 600.dp
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBackClick) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                }
+                Text(
+                    stringResource(R.string.pack_store),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = onRefresh) {
+                    Icon(Icons.Default.Refresh, stringResource(R.string.main_refresh))
                 }
             }
+            if (compact) {
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    allCategories.forEach { category ->
+                        CategoryItem(
+                            category = category,
+                            isSelected = selectedCategoryId == category.id,
+                            onClick = { selectedCategoryId = category.id },
+                            modifier = Modifier.widthIn(min = 84.dp)
+                        )
+                    }
+                }
+            }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                // 左侧分类栏
+                if (!compact) CategorySidebar(
+                    categories = allCategories,
+                    selectedCategoryId = selectedCategoryId,
+                    onCategorySelected = { selectedCategoryId = it },
+                    modifier = Modifier.width(72.dp)
+                )
+
+                // 右侧内容区域
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    // 搜索栏
+                    SearchBar(
+                        query = searchQuery,
+                        onQueryChange = {
+                            searchQuery = it
+                            onSearchQueryChange(it)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+
+                    // 内容区域
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .weight(1f)
+                    ) {
+                        when {
+                            uiState.isLoading -> LoadingState()
+                            uiState.error != null -> ErrorState(
+                                message = uiState.error,
+                                onRetry = onRefresh
+                            )
+                            filteredPacks.isEmpty() -> EmptyState()
+                            else -> PackList(
+                                packs = filteredPacks,
+                                onPackClick = onPackClick,
+                                onDownloadClick = onDownloadClick,
+                                onUpdateClick = onUpdateClick,
+                                onApplyClick = onApplyClick,
+                                onDeleteClick = onDeleteClick
+                            )
+                        }
+                    }
+                }
+            }
+            }
         }
-    }
 }
 
 /**
@@ -139,6 +172,7 @@ private fun CategorySidebar(
     Column(
         modifier = modifier
             .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -175,7 +209,8 @@ private fun getIconByName(iconName: String): androidx.compose.ui.graphics.vector
 private fun CategoryItem(
     category: com.app.ralaunch.feature.controls.packs.PackCategory,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier.fillMaxWidth()
 ) {
     val backgroundColor = if (isSelected) {
         MaterialTheme.colorScheme.primaryContainer
@@ -196,8 +231,7 @@ private fun CategoryItem(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
+        modifier = modifier
             .clickable(onClick = onClick)
             .background(backgroundColor)
             .padding(vertical = 12.dp),
@@ -214,7 +248,6 @@ private fun CategoryItem(
             text = displayName,
             style = MaterialTheme.typography.labelSmall,
             color = contentColor,
-            fontSize = 10.sp,
             maxLines = 1
         )
     }
@@ -605,7 +638,7 @@ private fun CompactActionButton(
 
     FilledIconButton(
         onClick = onClick,
-        modifier = Modifier.size(36.dp),
+        modifier = Modifier.size(48.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = color.copy(alpha = 0.15f),
             contentColor = color
@@ -613,7 +646,11 @@ private fun CompactActionButton(
     ) {
         Icon(
             imageVector = icon,
-            contentDescription = null,
+            contentDescription = stringResource(when (status) {
+                ControlPackStatus.NOT_INSTALLED -> R.string.pack_download
+                ControlPackStatus.INSTALLED -> R.string.pack_apply
+                else -> R.string.pack_update
+            }),
             modifier = Modifier.size(20.dp)
         )
     }

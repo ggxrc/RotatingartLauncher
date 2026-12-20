@@ -1,5 +1,8 @@
 package com.app.ralaunch.feature.main.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+
 import com.app.ralaunch.core.theme.AppRadius
 import com.app.ralaunch.core.ui.component.appPrimaryButtonColors
 import androidx.compose.animation.core.tween
@@ -64,9 +67,10 @@ fun GameDetailPanel(
     // Menu state
     var showMenu by remember { mutableStateOf(false) }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier.fillMaxSize()
     ) {
+        val coverSize = if (maxWidth >= 280.dp && maxHeight >= 380.dp) 128.dp else 88.dp
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -75,14 +79,14 @@ fun GameDetailPanel(
         ) {
         // 上半部分：Hero 区域
         Column(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
             // Cover
             Box(
                 modifier = Modifier
-                    .size(88.dp)
+                    .size(coverSize)
                     .clip(AppRadius.lg)
                     .background(AppTokens.colors.bgSunken),
                 contentAlignment = Alignment.Center
@@ -186,7 +190,7 @@ fun GameDetailPanel(
                     icon = Icons.Default.Delete,
                     contentDescription = deleteContentDescription,
                     containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
                     onClick = onDeleteClick
                 )
             ),

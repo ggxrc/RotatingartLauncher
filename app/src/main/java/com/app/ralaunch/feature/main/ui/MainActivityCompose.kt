@@ -1,5 +1,10 @@
 package com.app.ralaunch.feature.main.ui
 
+import com.app.ralaunch.core.theme.AppTokens
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.imePadding
+
 import com.app.ralaunch.core.theme.OverlayColors
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
@@ -28,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -57,7 +61,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
@@ -226,15 +229,6 @@ class MainActivityCompose : BaseActivity() {
         updateDownloadPollingJob?.cancel()
         updateDownloadPollingJob = null
         super.onDestroy()
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        // 先检查 NavState 是否可以处理返回
-        if (navState.handleBackPress()) {
-            return
-        }
-        super.onBackPressed()
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -659,9 +653,7 @@ class MainActivityCompose : BaseActivity() {
                 else -> BackgroundType.None
             }
         }
-        val pageAlpha = remember(bgOpacity) {
-            if (bgOpacity > 0) bgOpacity / 100f else 1f
-        }
+        val backgroundDimming = bgOpacity.coerceIn(0, 100) / 100f
 
         var hasFilePermission by remember {
             mutableStateOf(permissionManager.hasRequiredPermissions())
@@ -690,12 +682,15 @@ class MainActivityCompose : BaseActivity() {
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        BackHandler(enabled = navState.currentScreen != Screen.Games || navState.canGoBack) {
+            navState.handleBackPress()
+        }
+        Box(modifier = Modifier.fillMaxSize().background(AppTokens.colors.bgCanvas)) {
             MainApp(
                 modifier = Modifier
                     .fillMaxSize()
-                    .systemBarsPadding()
-                    .graphicsLayer { alpha = pageAlpha },
+                    .safeDrawingPadding()
+                    .imePadding(),
                 navState = navState,
                 showAnnouncementBadge = state.showAnnouncementBadge,
                 externalHazeState = hazeState,
@@ -706,10 +701,9 @@ class MainActivityCompose : BaseActivity() {
                         playbackSpeed = videoSpeed,
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (backgroundType !is BackgroundType.None) Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
+                    if (backgroundType !is BackgroundType.None) {
+                        Box(
+                            Modifier.fillMaxSize().background(
                                 Brush.verticalGradient(
                                     colors = listOf(
                                         OverlayColors.mediaScrim.copy(alpha = 0.15f),
@@ -718,7 +712,13 @@ class MainActivityCompose : BaseActivity() {
                                     )
                                 )
                             )
-                    )
+                        )
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                AppTokens.colors.bgCanvas.copy(alpha = backgroundDimming)
+                            )
+                        )
+                    }
                 },
                 pageContent = { targetScreen ->
                     when (targetScreen) {
@@ -1084,7 +1084,8 @@ private fun DeleteGameComposeDialog(
                 Button(
                     onClick = onConfirm,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.error
+                        containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
                     )
                 ) {
                     Text(stringResource(R.string.delete_confirm))

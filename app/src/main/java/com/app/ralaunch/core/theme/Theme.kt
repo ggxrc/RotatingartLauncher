@@ -1,5 +1,7 @@
 package com.app.ralaunch.core.theme
 
+import androidx.compose.material3.LocalContentColor
+
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -239,7 +241,8 @@ fun RaLaunchTheme(
 
     CompositionLocalProvider(
         LocalAppColors provides tokens,
-        LocalExtendedColors provides extended
+        LocalExtendedColors provides extended,
+        LocalContentColor provides tokens.textPrimary
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

@@ -1,5 +1,7 @@
 package com.app.ralaunch.feature.main.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveListDetail
+
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
@@ -67,55 +69,46 @@ fun GameListContent(
     modifier: Modifier = Modifier,
     iconLoader: @Composable (String?, Modifier) -> Unit = { _, _ -> }
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(0.dp) // the grid's 12 dp end padding is the gutter
-    ) {
-        // ===== 左侧面板 - 游戏网格 =====
-        Column(
-            modifier = Modifier
-                .weight(0.62f)
-                .fillMaxHeight()
-        ) {
-            // the row pads 12 dp; 12 more puts the title on the shared 24 dp line
-            com.app.ralaunch.core.ui.component.PageTitle(
-                text = stringResource(R.string.game_list_title),
-                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 0.dp)
-            )
-            GameGridSection(
-                games = games,
-                selectedGame = selectedGame,
-                onGameClick = onGameClick,
-                onGameLongClick = onGameLongClick,
-                onAddClick = onAddClick,
-                isLoading = isLoading,
-                iconLoader = iconLoader,
-                modifier = Modifier.weight(1f).fillMaxWidth()
-            )
+    AdaptiveListDetail(
+        modifier = modifier.padding(horizontal = 12.dp),
+        detailAvailable = selectedGame != null,
+        listFraction = 0.62f,
+        list = { paneModifier, openDetail ->
+            Column(paneModifier) {
+                com.app.ralaunch.core.ui.component.PageTitle(
+                    text = stringResource(R.string.game_list_title),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp)
+                )
+                GameGridSection(
+                    games = games,
+                    selectedGame = selectedGame,
+                    onGameClick = { onGameClick(it); openDetail() },
+                    onGameLongClick = { onGameLongClick(it); openDetail() },
+                    onAddClick = onAddClick,
+                    isLoading = isLoading,
+                    iconLoader = iconLoader,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                )
+            }
+        },
+        detail = { paneModifier ->
+            GlassSurface(
+                modifier = paneModifier.padding(top = 8.dp, bottom = 12.dp, end = 12.dp),
+                shape = AppRadius.lg,
+                blurEnabled = true,
+                showBorder = true
+            ) {
+                DetailSection(
+                    selectedGame = selectedGame,
+                    onLaunchClick = onLaunchClick,
+                    onDeleteClick = onDeleteClick,
+                    onEditClick = onEditClick,
+                    iconLoader = iconLoader,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
-
-        // ===== 右侧面板 - 毛玻璃详情 =====
-        GlassSurface(
-            modifier = Modifier
-                .weight(0.38f)
-                .fillMaxHeight()
-                .padding(top = 16.dp, bottom = 24.dp, end = 12.dp),
-            shape = AppRadius.lg,
-            blurEnabled = true,
-            showBorder = true
-        ) {
-            DetailSection(
-                selectedGame = selectedGame,
-                onLaunchClick = onLaunchClick,
-                onDeleteClick = onDeleteClick,
-                onEditClick = onEditClick,
-                iconLoader = iconLoader,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
+    )
 }
 
 @Composable

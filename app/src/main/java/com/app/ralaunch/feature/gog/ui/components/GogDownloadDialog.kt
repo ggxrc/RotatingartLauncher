@@ -1,5 +1,10 @@
 package com.app.ralaunch.feature.gog.ui.components
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import com.app.ralaunch.core.ui.component.AdaptiveSplit
 import com.app.ralaunch.core.theme.AppTokens
 import androidx.compose.animation.*
 import androidx.compose.foundation.border
@@ -98,41 +103,38 @@ fun GogDownloadDialog(
                     is DownloadStatus.Idle,
                     is DownloadStatus.SelectingVersion -> {
                         // 横屏双栏布局
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            // 左侧：游戏版本选择
-                            GameVersionPanel(
-                                gameFiles = gameFiles,
-                                selectedGameFile = selectedGameFile,
-                                onSelectGameFile = {
-                                    onSelectGameVersion(it)
-                                },
-                                modifier = Modifier
-                                    .weight(0.55f)
-                                    .fillMaxHeight()
-                            )
+                        AdaptiveSplit(
+                            modifier = Modifier.weight(1f).padding(12.dp),
+                            firstFraction = 0.55f,
+                            compactFirstFraction = if (modLoaderRule == null) 0.75f else 0.5f,
+                            first = { paneModifier, _ ->
+                                // 左侧：游戏版本选择
+                                GameVersionPanel(
+                                    gameFiles = gameFiles,
+                                    selectedGameFile = selectedGameFile,
+                                    onSelectGameFile = {
+                                        onSelectGameVersion(it)
+                                    },
+                                    modifier = paneModifier
+                                )
 
-                            // 右侧：ModLoader + 下载按钮
-                            RightPanel(
-                                modLoaderRule = modLoaderRule,
-                                selectedModLoaderVersion = selectedModLoaderVersion,
-                                showModLoaderVersions = showModLoaderVersions,
-                                onToggleModLoaderVersions = { showModLoaderVersions = !showModLoaderVersions },
-                                onSelectModLoaderVersion = {
-                                    onSelectModLoaderVersion(it)
-                                    showModLoaderVersions = false
-                                },
-                                downloadEnabled = selectedGameFile != null,
-                                onStartDownload = onStartDownload,
-                                modifier = Modifier
-                                    .weight(0.45f)
-                                    .fillMaxHeight()
-                            )
-                        }
+                            },
+                            second = { paneModifier, _ ->
+                                RightPanel(
+                                    modLoaderRule = modLoaderRule,
+                                    selectedModLoaderVersion = selectedModLoaderVersion,
+                                    showModLoaderVersions = showModLoaderVersions,
+                                    onToggleModLoaderVersions = { showModLoaderVersions = !showModLoaderVersions },
+                                    onSelectModLoaderVersion = {
+                                        onSelectModLoaderVersion(it)
+                                        showModLoaderVersions = false
+                                    },
+                                    downloadEnabled = selectedGameFile != null,
+                                    onStartDownload = onStartDownload,
+                                    modifier = paneModifier
+                                )
+                            }
+                        )
                     }
 
                     is DownloadStatus.Downloading -> {
@@ -492,90 +494,92 @@ private fun DownloadProgressContent(
     modifier: Modifier = Modifier
 ) {
     // 横屏进度显示
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 左侧：进度环
-        Box(
-            modifier = Modifier.weight(0.4f),
-            contentAlignment = Alignment.Center
-        ) {
-            CircularProgressIndicator(
-                progress = { status.progress },
-                modifier = Modifier.size(140.dp),
-                strokeWidth = 10.dp,
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-            Text(
-                text = "${(status.progress * 100).toInt()}%",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
+    AdaptiveSplit(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        firstFraction = 0.4f,
+        compactFirstFraction = 0.3f,
+        gap = 12.dp,
+        first = { paneModifier, _ ->
+            // 左侧：进度环
+            Box(
+                modifier = paneModifier,
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    progress = { status.progress },
+                    modifier = Modifier.size(140.dp),
+                    strokeWidth = 10.dp,
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+                Text(
+                    text = "${(status.progress * 100).toInt()}%",
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
 
-        // 右侧：详情
-        Column(
-            modifier = Modifier.weight(0.6f),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = stringResource(R.string.gog_download_status_downloading),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = AppTokens.colors.textPrimary
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = status.fileName,
-                style = MaterialTheme.typography.bodyLarge,
-                color = AppTokens.colors.textSecondary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            LinearProgressIndicator(
-                progress = { status.progress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp)),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = MaterialTheme.colorScheme.surfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+        },
+        second = { paneModifier, _ ->
+            Column(
+                modifier = paneModifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center
             ) {
                 Text(
-                    text = "${GogDownloader.formatSize(status.downloaded)} / ${GogDownloader.formatSize(status.total)}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppTokens.colors.textSecondary
+                    text = stringResource(R.string.gog_download_status_downloading),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppTokens.colors.textPrimary
                 )
-                if (status.speed > 0) {
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = status.fileName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = AppTokens.colors.textSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                LinearProgressIndicator(
+                    progress = { status.progress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = GogDownloader.formatSpeed(status.speed),
+                        text = "${GogDownloader.formatSize(status.downloaded)} / ${GogDownloader.formatSize(status.total)}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = AppTokens.colors.textSecondary
                     )
+                    if (status.speed > 0) {
+                        Text(
+                            text = GogDownloader.formatSpeed(status.speed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
         }
-    }
+    )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadCompletedContent(
     gamePath: String?,
@@ -584,80 +588,82 @@ private fun DownloadCompletedContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // 左侧：图标
-        Box(modifier = Modifier.weight(0.4f), contentAlignment = Alignment.Center) {
-            Icon(
-                Icons.Default.CheckCircle,
-                contentDescription = null,
-                modifier = Modifier.size(120.dp),
-                tint = MaterialTheme.colorScheme.tertiary
-            )
+    AdaptiveSplit(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        firstFraction = 0.4f,
+        compactFirstFraction = 0.3f,
+        gap = 12.dp,
+        first = { paneModifier, _ ->
+            // 左侧：图标
+            Box(modifier = paneModifier, contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Default.CheckCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(120.dp),
+                    tint = MaterialTheme.colorScheme.tertiary
+                )
+            }
+
+        },
+        second = { paneModifier, _ ->
+            Column(
+                modifier = paneModifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.gog_download_complete),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = AppTokens.colors.textPrimary
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                if (gamePath != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.gog_game_downloaded), style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
+                    }
+                }
+                if (modLoaderPath != null) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.gog_modloader_downloaded), style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
+
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onInstall,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary)
+                    ) {
+                        Icon(Icons.Default.InstallMobile, null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.gog_install_now), fontWeight = FontWeight.SemiBold)
+                    }
+
+                    OutlinedButton(
+                        onClick = onClose,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AppTokens.colors.textSecondary)
+                    ) {
+                        Text(stringResource(R.string.gog_install_later))
+                    }
+                }
+            }
         }
-
-        // 右侧：信息和按钮
-        Column(
-            modifier = Modifier.weight(0.6f),
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = stringResource(R.string.gog_download_complete),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = AppTokens.colors.textPrimary
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            if (gamePath != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.gog_game_downloaded), style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
-                }
-            }
-            if (modLoaderPath != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Check, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.tertiary)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.gog_modloader_downloaded), style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onInstall,
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
-                ) {
-                    Icon(Icons.Default.InstallMobile, null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.gog_install_now), fontWeight = FontWeight.SemiBold)
-                }
-
-                OutlinedButton(
-                    onClick = onClose,
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppTokens.colors.textSecondary)
-                ) {
-                    Text(stringResource(R.string.gog_install_later))
-                }
-            }
-        }
-    }
+    )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadFailedContent(
     error: String,
@@ -665,42 +671,44 @@ private fun DownloadFailedContent(
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxSize()
-            .padding(32.dp),
-        horizontalArrangement = Arrangement.spacedBy(32.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(modifier = Modifier.weight(0.4f), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Error, null, Modifier.size(120.dp), tint = MaterialTheme.colorScheme.error)
-        }
+    AdaptiveSplit(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        firstFraction = 0.4f,
+        compactFirstFraction = 0.3f,
+        gap = 12.dp,
+        first = { paneModifier, _ ->
+            Box(modifier = paneModifier, contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Error, null, Modifier.size(120.dp), tint = MaterialTheme.colorScheme.error)
+            }
 
-        Column(modifier = Modifier.weight(0.6f), verticalArrangement = Arrangement.Center) {
-            Text(stringResource(R.string.gog_download_failed_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = AppTokens.colors.textPrimary)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(error, style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
-            Spacer(modifier = Modifier.height(24.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = onRetry,
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
-                ) {
-                    Icon(Icons.Default.Refresh, null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.retry), fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(
-                    onClick = onClose,
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AppTokens.colors.textSecondary)
-                ) {
-                    Text(stringResource(R.string.close))
+        },
+        second = { paneModifier, _ ->
+            Column(modifier = paneModifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center) {
+                Text(stringResource(R.string.gog_download_failed_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = AppTokens.colors.textPrimary)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(error, style = MaterialTheme.typography.bodyLarge, color = AppTokens.colors.textSecondary)
+                Spacer(modifier = Modifier.height(24.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(Icons.Default.Refresh, null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.retry), fontWeight = FontWeight.SemiBold)
+                    }
+                    OutlinedButton(
+                        onClick = onClose,
+                        modifier = Modifier.height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = AppTokens.colors.textSecondary)
+                    ) {
+                        Text(stringResource(R.string.close))
+                    }
                 }
             }
         }
-    }
+    )
 }

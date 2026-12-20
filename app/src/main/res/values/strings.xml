@@ -2058,8 +2058,8 @@
     <string name="settings_appearance_background_set">Set</string>
     <string name="settings_appearance_background_select_image">Tap to choose image</string>
     <string name="settings_appearance_background_select_video">Tap to choose video</string>
-    <string name="settings_appearance_background_opacity_title">Background opacity</string>
-    <string name="settings_appearance_background_opacity_subtitle">Adjust UI element transparency</string>
+    <string name="settings_appearance_background_opacity_title">Background dimming</string>
+    <string name="settings_appearance_background_opacity_subtitle">Dim the background image or video</string>
     <string name="settings_appearance_video_speed_title">Video playback speed</string>
     <string name="settings_appearance_video_speed_subtitle">Adjust background video playback speed</string>
     <string name="settings_appearance_restore_background_title">Restore default background</string>

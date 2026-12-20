@@ -1,5 +1,10 @@
 package com.app.ralaunch.feature.main.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.res.stringResource
+import com.app.ralaunch.R
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.semantics.Role
@@ -202,7 +207,8 @@ fun AppNavigationRail(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = 16.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = 8.dp, bottom = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -332,6 +338,85 @@ private fun SilkyNavItem(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+
+/** Compact navigation keeps the secondary destinations in a labeled overflow menu. */
+@Composable
+fun AppBottomNavigation(
+    currentDestination: NavDestination?,
+    onNavigate: (NavDestination) -> Unit,
+    showAnnouncementBadge: Boolean,
+    labelProvider: (NavDestination) -> String
+) {
+    val tokens = AppTokens.colors
+    var menuOpen by remember { mutableStateOf(false) }
+    var lastDestination by remember { mutableStateOf(NavDestination.GAMES) }
+    SideEffect { currentDestination?.let { lastDestination = it } }
+    val selected = currentDestination ?: lastDestination
+    val primary = listOf(NavDestination.GAMES, NavDestination.DOWNLOAD, NavDestination.SETTINGS)
+    val secondary = listOf(NavDestination.CONTROLS, NavDestination.IMPORT, NavDestination.ANNOUNCEMENTS)
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = tokens.accentOnContainer,
+        selectedTextColor = tokens.textPrimary,
+        indicatorColor = tokens.accentContainer,
+        unselectedIconColor = tokens.textSecondary,
+        unselectedTextColor = tokens.textSecondary
+    )
+    Surface(color = surfaceFill()) {
+        Column {
+            HorizontalDivider(color = tokens.borderSubtle)
+            NavigationBar(
+                containerColor = Color.Transparent,
+                tonalElevation = 0.dp,
+                windowInsets = WindowInsets(0, 0, 0, 0)
+            ) {
+                primary.forEach { destination ->
+                    NavigationBarItem(
+                        selected = selected == destination,
+                        onClick = { onNavigate(destination) },
+                        icon = {
+                            Icon(
+                                if (selected == destination) destination.selectedIcon else destination.unselectedIcon,
+                                contentDescription = labelProvider(destination)
+                            )
+                        },
+                        label = { Text(labelProvider(destination), maxLines = 2, textAlign = TextAlign.Center) },
+                        colors = itemColors
+                    )
+                }
+                val moreLabel = stringResource(R.string.content_desc_more_options)
+                NavigationBarItem(
+                    selected = selected in secondary,
+                    onClick = { menuOpen = true },
+                    icon = {
+                        Box {
+                            BadgedBox(badge = { if (showAnnouncementBadge) Badge() }) {
+                                Icon(Icons.Default.MoreHoriz, contentDescription = moreLabel)
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                secondary.forEach { destination ->
+                                    DropdownMenuItem(
+                                        text = { Text(labelProvider(destination)) },
+                                        leadingIcon = { Icon(destination.unselectedIcon, contentDescription = null) },
+                                        trailingIcon = if (selected == destination) {
+                                            { Icon(Icons.Default.Check, contentDescription = null) }
+                                        } else null,
+                                        onClick = {
+                                            menuOpen = false
+                                            onNavigate(destination)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    label = { Text(if (selected in secondary) labelProvider(selected) else moreLabel, maxLines = 2, textAlign = TextAlign.Center) },
+                    colors = itemColors
+                )
+            }
         }
     }
 }

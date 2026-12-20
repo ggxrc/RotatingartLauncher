@@ -1,5 +1,11 @@
 package com.app.ralaunch.feature.olympus.ui
 
+import com.app.ralaunch.core.ui.component.AdaptiveSplit
+import androidx.compose.material3.Tab
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.BoxWithConstraints
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -166,18 +172,24 @@ fun OlympusScreen(
         Column(Modifier.fillMaxSize()) {
             OlympusHeader(state = state, onBack = onBack, onPlay = viewModel::play)
             HorizontalDivider()
-            Row(Modifier.fillMaxSize()) {
-                OlympusTabs(selected = state.tab, state = state, onSelect = viewModel::selectTab)
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    when (state.tab) {
-                        OlympusTab.HOME -> HomeTab(state, viewModel)
-                        OlympusTab.MODS -> InstalledModsTab(state, viewModel)
-                        OlympusTab.BROWSE -> BrowseTab(state, viewModel)
-                        OlympusTab.EVEREST -> EverestTab(state, viewModel)
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val compact = maxWidth < 600.dp
+                Column(Modifier.fillMaxSize()) {
+                    if (compact) OlympusTabs(selected = state.tab, state = state, onSelect = viewModel::selectTab, compact = true)
+                    Row(Modifier.weight(1f).fillMaxWidth()) {
+                        if (!compact) OlympusTabs(selected = state.tab, state = state, onSelect = viewModel::selectTab)
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        ) {
+                            when (state.tab) {
+                                OlympusTab.HOME -> HomeTab(state, viewModel)
+                                OlympusTab.MODS -> InstalledModsTab(state, viewModel)
+                                OlympusTab.BROWSE -> BrowseTab(state, viewModel)
+                                OlympusTab.EVEREST -> EverestTab(state, viewModel)
+                            }
+                        }
                     }
                 }
             }
@@ -247,18 +259,40 @@ private fun everestLabel(version: Int?): String =
     if (version != null) stringResource(R.string.olympus_everest_version, version)
     else stringResource(R.string.olympus_everest_unknown)
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OlympusTabs(selected: OlympusTab, state: OlympusUiState, onSelect: (OlympusTab) -> Unit) {
-    NavigationRail(
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
-        modifier = Modifier.fillMaxHeight()
-    ) {
-        val items = listOf(
+private fun OlympusTabs(selected: OlympusTab, state: OlympusUiState, onSelect: (OlympusTab) -> Unit, compact: Boolean = false) {
+    val items = listOf(
             Triple(OlympusTab.HOME, Icons.Filled.Home, R.string.olympus_tab_home),
             Triple(OlympusTab.MODS, Icons.Filled.Extension, R.string.olympus_tab_mods),
             Triple(OlympusTab.BROWSE, Icons.Filled.CloudDownload, R.string.olympus_tab_browse),
             Triple(OlympusTab.EVEREST, Icons.Filled.Terrain, R.string.olympus_tab_everest)
         )
+    if (compact) {
+        ScrollableTabRow(selectedTabIndex = items.indexOfFirst { it.first == selected }.coerceAtLeast(0), edgePadding = 0.dp) {
+            items.forEach { (tab, icon, label) ->
+                Tab(
+                    selected = selected == tab,
+                    onClick = { onSelect(tab) },
+                    text = { Text(stringResource(label)) },
+                    icon = {
+                        Box {
+                            Icon(icon, contentDescription = null)
+                            if ((tab == OlympusTab.MODS && state.updatableMods.isNotEmpty()) ||
+                                (tab == OlympusTab.EVEREST && state.everestUpdateAvailable)) {
+                                Box(Modifier.size(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.error).align(Alignment.TopEnd))
+                            }
+                        }
+                    }
+                )
+            }
+        }
+        return
+    }
+    NavigationRail(
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.6f),
+        modifier = Modifier.fillMaxHeight()
+    ) {
         items.forEach { (tab, icon, label) ->
             NavigationRailItem(
                 selected = selected == tab,
@@ -290,6 +324,7 @@ private fun OlympusTabs(selected: OlympusTab, state: OlympusUiState, onSelect: (
 
 // ==================== Home ====================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeTab(state: OlympusUiState, viewModel: OlympusViewModel) {
     Column(
@@ -299,40 +334,47 @@ private fun HomeTab(state: OlympusUiState, viewModel: OlympusViewModel) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            StatCard(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Filled.Terrain,
-                title = stringResource(R.string.olympus_home_everest),
-                value = everestLabel(state.installedEverest),
-                detail = when {
-                    state.everestUpdateAvailable -> stringResource(
-                        R.string.olympus_home_everest_update, state.latestStable?.version ?: 0
-                    )
-                    state.latestStable != null && state.installedEverest != null ->
-                        stringResource(R.string.olympus_home_everest_latest)
-                    else -> ""
-                },
-                action = if (state.everestUpdateAvailable) {
-                    { FilledTonalButton(onClick = { state.latestStable?.let(viewModel::installEverest) }) {
-                        Text(stringResource(R.string.olympus_update_everest))
-                    } }
-                } else null
-            )
-            val enabled = state.installedMods.count { it.enabled }
-            StatCard(
-                modifier = Modifier.weight(1f),
-                icon = Icons.Filled.Extension,
-                title = stringResource(R.string.olympus_home_mods),
-                value = stringResource(R.string.olympus_home_mods_count, enabled, state.installedMods.size),
-                detail = if (state.updatableMods.isNotEmpty())
-                    stringResource(R.string.olympus_mods_updates_found, state.updatableMods.size) else "",
-                action = {
-                    FilledTonalButton(onClick = { viewModel.selectTab(OlympusTab.MODS) }) {
-                        Text(stringResource(R.string.olympus_manage_mods))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val compact = maxWidth < 440.dp
+            FlowRow(
+                maxItemsInEachRow = if (compact) 1 else 2,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                StatCard(
+                    modifier = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f),
+                    icon = Icons.Filled.Terrain,
+                    title = stringResource(R.string.olympus_home_everest),
+                    value = everestLabel(state.installedEverest),
+                    detail = when {
+                        state.everestUpdateAvailable -> stringResource(
+                            R.string.olympus_home_everest_update, state.latestStable?.version ?: 0
+                        )
+                        state.latestStable != null && state.installedEverest != null ->
+                            stringResource(R.string.olympus_home_everest_latest)
+                        else -> ""
+                    },
+                    action = if (state.everestUpdateAvailable) {
+                        { FilledTonalButton(onClick = { state.latestStable?.let(viewModel::installEverest) }) {
+                            Text(stringResource(R.string.olympus_update_everest))
+                        } }
+                    } else null
+                )
+                val enabled = state.installedMods.count { it.enabled }
+                StatCard(
+                    modifier = if (compact) Modifier.fillMaxWidth() else Modifier.weight(1f),
+                    icon = Icons.Filled.Extension,
+                    title = stringResource(R.string.olympus_home_mods),
+                    value = stringResource(R.string.olympus_home_mods_count, enabled, state.installedMods.size),
+                    detail = if (state.updatableMods.isNotEmpty())
+                        stringResource(R.string.olympus_mods_updates_found, state.updatableMods.size) else "",
+                    action = {
+                        FilledTonalButton(onClick = { viewModel.selectTab(OlympusTab.MODS) }) {
+                            Text(stringResource(R.string.olympus_manage_mods))
+                        }
                     }
-                }
-            )
+                )
+            }
         }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1004,77 +1046,79 @@ private fun ModDetailsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        modifier = Modifier.fillMaxWidth(0.85f),
+        modifier = Modifier.fillMaxWidth(0.95f),
         title = { Text(mod.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         text = {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AsyncImage(
-                        model = mod.screenshots.firstOrNull(),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(8.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                    Text(
-                        "${mod.author} · ${mod.category} · ♥ ${mod.likes} · ↓ ${mod.downloads}",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    val description = remember(mod) {
-                        HtmlCompat.fromHtml(mod.text.ifBlank { mod.description }, HtmlCompat.FROM_HTML_MODE_COMPACT)
-                            .toString().trim()
+            AdaptiveSplit(
+                modifier = Modifier.fillMaxWidth().fillMaxHeight(0.8f),
+                compactFirstFraction = 0.4f,
+                first = { paneModifier, _ ->
+                    Column(
+                        paneModifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AsyncImage(
+                            model = mod.screenshots.firstOrNull(),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(8.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                        Text(
+                            "${mod.author} · ${mod.category} · ♥ ${mod.likes} · ↓ ${mod.downloads}",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        val description = remember(mod) {
+                            HtmlCompat.fromHtml(mod.text.ifBlank { mod.description }, HtmlCompat.FROM_HTML_MODE_COMPACT)
+                                .toString().trim()
+                        }
+                        Text(description, style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text(description, style = MaterialTheme.typography.bodyMedium)
-                }
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(stringResource(R.string.olympus_files), style = MaterialTheme.typography.titleSmall)
-                    if (mod.files.isEmpty()) Text(stringResource(R.string.olympus_no_files))
-                    mod.files.sortedByDescending { it.createdDate }.forEach { file ->
-                        val installed = file.name.lowercase() in state.installedFileNames
-                        Card {
-                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                val meta = buildList {
-                                    if (file.description.isNotBlank()) add(file.description)
-                                    add(Formatter.formatShortFileSize(context, file.size))
-                                    if (file.createdDate > 0) add(
-                                        DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(file.createdDate * 1000))
-                                    )
-                                }
-                                Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
-                                if (!file.hasEverestYaml) {
-                                    Text(
-                                        stringResource(R.string.olympus_file_no_yaml),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                                Button(onClick = { onInstall(file) }) {
-                                    Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(
-                                        stringResource(
-                                            if (installed) R.string.olympus_reinstall else R.string.olympus_install
+                },
+                second = { paneModifier, _ ->
+                    Column(
+                        paneModifier.verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(stringResource(R.string.olympus_files), style = MaterialTheme.typography.titleSmall)
+                        if (mod.files.isEmpty()) Text(stringResource(R.string.olympus_no_files))
+                        mod.files.sortedByDescending { it.createdDate }.forEach { file ->
+                            val installed = file.name.lowercase() in state.installedFileNames
+                            Card {
+                                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(file.name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    val meta = buildList {
+                                        if (file.description.isNotBlank()) add(file.description)
+                                        add(Formatter.formatShortFileSize(context, file.size))
+                                        if (file.createdDate > 0) add(
+                                            DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(file.createdDate * 1000))
                                         )
-                                    )
+                                    }
+                                    Text(meta.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+                                    if (!file.hasEverestYaml) {
+                                        Text(
+                                            stringResource(R.string.olympus_file_no_yaml),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
+                                    Button(onClick = { onInstall(file) }) {
+                                        Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            stringResource(
+                                                if (installed) R.string.olympus_reinstall else R.string.olympus_install
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
+            )
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
         dismissButton = {
