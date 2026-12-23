@@ -60,6 +60,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import okio.Buffer
@@ -172,6 +174,10 @@ class DepotDownloader @JvmOverloads constructor(
 
     private val networkChunkChannel = Channel<NetworkChunkItem>((maxDownloads * 2).coerceAtLeast(16))
 
+    private val decompressSemaphore = Semaphore(maxDecompress.coerceAtLeast(1))
+    private val writeSemaphore = Semaphore(maxFileWrites.coerceAtLeast(1))
+    private val chunkByteBudget = ByteBudget(16L * 1024 * 1024)
+
     private val pendingChunks = AtomicInteger(0)
 
 
@@ -267,8 +273,11 @@ class DepotDownloader @JvmOverloads constructor(
     private fun createChunkProcessingFlow() = networkChunkChannel.receiveAsFlow()
         .flatMapMerge(concurrency = maxDownloads) { item ->
             flow {
-                emit(
-                    downloadSteam3DepotFileChunk(
+                val budgetBytes = (item.chunk.compressedLength.toLong() + item.chunk.uncompressedLength.toLong())
+                    .coerceAtLeast(1L)
+                chunkByteBudget.acquire(budgetBytes)
+                try {
+                    val decompressItem = downloadSteam3DepotFileChunk(
                         downloadCounter = item.downloadCounter,
                         depotFilesData = item.depotFilesData,
                         file = item.fileData,
@@ -276,21 +285,56 @@ class DepotDownloader @JvmOverloads constructor(
                         chunk = item.chunk,
                         directSingleChunkWrite = item.directSingleChunkWrite,
                     )
-                )
+                    val writeItem = decompressSemaphore.withPermit {
+                        decompressWithRetry(decompressItem)
+                    }
+                    writeSemaphore.withPermit {
+                        processFileWrites(writeItem)
+                    }
+                    pendingChunks.decrementAndGet()
+                    emit(Unit)
+                } finally {
+                    chunkByteBudget.release(budgetBytes)
+                }
             }.flowOn(Dispatchers.IO)
         }
-        .buffer(4)
-        .flatMapMerge(concurrency = maxDecompress) { item ->
-            flow { emit(decompressWithRetry(item)) }.flowOn(decompressionDispatcher)
+
+    private class ByteBudget(private val maxBytes: Long) {
+        private val lock = Mutex()
+        private var usedBytes: Long = 0L
+
+        suspend fun acquire(bytes: Long) {
+            val capped = bytes.coerceAtMost(maxBytes)
+            while (true) {
+                val acquired = lock.withPermitCompat {
+                    if (usedBytes + capped <= maxBytes || usedBytes == 0L) {
+                        usedBytes += capped
+                        true
+                    } else {
+                        false
+                    }
+                }
+                if (acquired) return
+                kotlinx.coroutines.delay(5)
+            }
         }
-        .buffer(4)
-        .flatMapMerge(concurrency = maxFileWrites) { item ->
-            flow {
-                processFileWrites(item)
-                pendingChunks.decrementAndGet()
-                emit(Unit)
-            }.flowOn(Dispatchers.IO)
+
+        suspend fun release(bytes: Long) {
+            val capped = bytes.coerceAtMost(maxBytes)
+            lock.withPermitCompat {
+                usedBytes = (usedBytes - capped).coerceAtLeast(0L)
+            }
         }
+
+        private suspend inline fun <T> Mutex.withPermitCompat(action: () -> T): T {
+            lock()
+            try {
+                return action()
+            } finally {
+                unlock()
+            }
+        }
+    }
 
     // region [REGION] Downloading Operations
 

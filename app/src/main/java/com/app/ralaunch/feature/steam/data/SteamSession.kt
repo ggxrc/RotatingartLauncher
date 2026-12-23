@@ -105,8 +105,8 @@ class SteamSession(
                 .withHttpClient(
                     OkHttpClient.Builder()
                         .dispatcher(Dispatcher().apply {
-                            maxRequests = 64
-                            maxRequestsPerHost = 16
+                            maxRequests = 128
+                            maxRequestsPerHost = 32
                         })
                         .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
                         .connectTimeout(15, TimeUnit.SECONDS)

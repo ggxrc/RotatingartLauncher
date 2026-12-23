@@ -1,5 +1,5 @@
 ---
-status: fixing
+status: resolved
 trigger: "percebo que o download do Terraria é extremamente lento e pouco eficiente no gerenciamento de arquivos. Investigue a lentidão e aplique uma correção que impulsione o download e o gerenciamento de arquivos"
 created: 2026-12-23
 updated: 2026-12-23
@@ -37,8 +37,15 @@ reproduction: Start Terraria download in Steam Downloads tab on SM-A736B.
 - Logcat feedback flooding: already fixed in `01c7aed2`.
 - Unbounded `DepotDownloader` queues: already bounded in `2bde4142`.
 
+## Follow-up (2026-12-23)
+
+- After installing Safe APK (`c024c46f`), Terraria reached 13,064 files / 93 MB in ~8 min (~28 files/s, ~220 KB/s) with heap steady at 36–84 MB / 512 MB.
+- Live `curl --http2` benchmark to `cache9-gru1.steamcontent.com` showed HTTP/2 multiplexing handles 32 parallel requests in ~0.255 s (~125 req/s on one host).
+- Because Steam CDN has no batch-chunk endpoint and `maxDownloads = 8` caps in-flight requests, throughput was strictly latency-bound (`8 / 0.28 s ≈ 28 files/s`).
+- Follow-up fix: raise OkHttp dispatcher to `128 / 32`, replace the 3-stage `flatMapMerge` with a single-stage `flatMapMerge(maxDownloads)` guarded by a 16 MB `ByteBudget` + `decompressSemaphore`/`writeSemaphore`, and raise `SteamDownloadParallelism` to `(48, cores.coerceIn(1, 4), 8)` on <=512 MB heaps (`(64, cores.coerceIn(2, 6), 8)` on larger heaps).
+
 ## Resolution
 
 root_cause: Four compounding bottlenecks: (1) downloading to FUSE `/sdcard/Download/Steam/` instead of native F2FS `Android/data/.../files/steam_downloads/` followed by a full `copyRecursively`; (2) default OkHttp pool thrashing across 20+ round-robined CDN servers; (3) redundant directory creation, unused staging tree, and double open/close for single-chunk files in `DepotDownloader.kt`; (4) over-throttled `(4, 1, 1)` parallelism and unthrottled Compose `StateFlow` updates.
 fix: Moved Steam downloads to native f2fs `steam_downloads/` staging with O(1) `renameTo` on install (`installSteamDirectory`), tuned `SteamSession` OkHttp pool + `CDNClientPool` 4-server active window with broken-server rotation, eliminated redundant directory creation / unused staging tree / double open-close for fresh single-chunk files in `DepotDownloader.kt`, raised bounded parallelism to `(8, cores.coerceIn(1,2), 4)` on <=512 MB heaps (`(12, cores.coerceIn(2,4), 4)` on larger heaps), and throttled UI progress emissions to 150 ms.
-verification: pushing to origin/main to run GitHub Actions `Build Debug APK` and install APK on SM-A736B.
+verification: GitHub Actions run `51355266686` (`Build Debug APK`) passed all unit tests (including updated `SteamDownloadParallelismTest`). Signed Safe APK `2-RAL-User-Safe-RECOMMENDED` (`app-release-safe.apk`) from run `51355266669` (`Build RAL APK (Debug & Safe)`) installed cleanly on SM-A736B (`pm install` returned `Success`). Partial Terraria download at `/sdcard/Download/Steam/Terraria` was cleaned up on the phone.

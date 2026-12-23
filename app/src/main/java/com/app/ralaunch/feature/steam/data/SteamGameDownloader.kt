@@ -336,11 +336,11 @@ internal data class SteamDownloadParallelism(
 
         fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism =
             if (maxHeapBytes in 1..LOW_HEAP_THRESHOLD_BYTES) {
-                // Bounded queues allow higher network/write concurrency while capping
-                // VZipUtil ThreadLocal buffers (8 MB each) to at most 16 MB on 512 MB heaps.
-                SteamDownloadParallelism(8, cores.coerceIn(1, 2), 4)
+                // High HTTP/2 concurrency for tiny files; DepotDownloader's 16 MB
+                // ByteBudget caps total in-flight chunk memory for large files.
+                SteamDownloadParallelism(48, cores.coerceIn(1, 4), 8)
             } else {
-                SteamDownloadParallelism(12, cores.coerceIn(2, 4), 4)
+                SteamDownloadParallelism(64, cores.coerceIn(2, 6), 8)
             }
     }
 }

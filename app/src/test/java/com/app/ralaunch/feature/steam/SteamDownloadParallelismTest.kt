@@ -7,16 +7,16 @@ import org.junit.Test
 class SteamDownloadParallelismTest {
 
     @Test
-    fun `512MB heap caps decompress workers to 2 while allowing concurrent downloads and writes`() {
+    fun `512MB heap uses high HTTP2 concurrency with byte-budgeted pipeline`() {
         val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = 512L * 1024 * 1024)
-        assertEquals(SteamDownloadParallelism(8, 2, 4), p)
+        assertEquals(SteamDownloadParallelism(48, 4, 8), p)
     }
 
     @Test
     fun `larger heaps use higher bounded parallelism`() {
         for (heap in listOf(1024L, 2048L)) {
             val p = SteamDownloadParallelism.forDevice(cores = 8, maxHeapBytes = heap * 1024 * 1024)
-            assertEquals(SteamDownloadParallelism(12, 4, 4), p)
+            assertEquals(SteamDownloadParallelism(64, 6, 8), p)
         }
     }
 
