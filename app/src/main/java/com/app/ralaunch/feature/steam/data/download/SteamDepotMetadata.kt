@@ -343,7 +343,7 @@ internal class SteamDepotMetadata(
 
     private suspend fun requestPackageInfo(pkgIds: List<Int>) = packageMutex.withLock {
         val missing = pkgIds.filter { !packageInfo.containsKey(it) }
-        if (missing.isEmpty()) return
+        if (missing.isEmpty()) return@withLock
         val requests = missing.map { id ->
             PICSRequest(id = id).apply {
                 packageTokens[id]?.let { accessToken = it }

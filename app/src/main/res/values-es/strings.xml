@@ -2115,6 +2115,7 @@ Invitado: resultado=%3$d%4$s</string>
     <string name="steam_open_import">Abrir importación</string>
     <string name="steam_download_cancel">Cancelar descarga</string>
     <string name="steam_downloading_everest">Descargando Everest…</string>
+    <string name="steam_downloading_tmodloader">Descargando tModLoader…</string>
     <string name="steam_download_interrupted">La descarga terminó inesperadamente. Inténtalo de nuevo.</string>
     <string name="steam_effort_title">Esfuerzo de descarga</string>
     <string name="steam_effort_slow">Lento</string>

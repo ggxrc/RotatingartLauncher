@@ -123,7 +123,7 @@ fun SteamDownloadContent(
         )
 
         val dl = state.download
-        val downloading = dl is SteamDownloadState.Running
+        val downloading = dl is SteamDownloadState.Running || state.importStatus != null
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)

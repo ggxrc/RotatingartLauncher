@@ -93,6 +93,12 @@ class SteamGameDownloader(
         }
     }
 
+    fun failAfterDownload(message: String) {
+        if (_state.value is SteamDownloadState.Done) {
+            _state.value = SteamDownloadState.Failed(message)
+        }
+    }
+
     suspend fun download(game: SteamGame, targetDir: File, branch: String = "public") = withContext(Dispatchers.IO) {
         downloadMutex.withLock {
             val client = session.client

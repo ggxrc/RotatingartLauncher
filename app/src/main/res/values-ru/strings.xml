@@ -2109,6 +2109,7 @@
     <string name="steam_open_import">Открыть импорт</string>
     <string name="steam_download_cancel">Отменить загрузку</string>
     <string name="steam_downloading_everest">Загрузка Everest…</string>
+    <string name="steam_downloading_tmodloader">Загрузка tModLoader…</string>
     <string name="steam_download_interrupted">Загрузка неожиданно завершилась. Попробуйте снова.</string>
     <string name="steam_effort_title">Нагрузка загрузки</string>
     <string name="steam_effort_slow">Медленно</string>

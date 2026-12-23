@@ -21,7 +21,10 @@ import com.app.ralaunch.feature.steam.model.SteamDownloadState
 import com.app.ralaunch.feature.steam.model.SteamGame
 import com.app.ralaunch.feature.steam.model.SteamLoginState
 import com.app.ralaunch.feature.steam.model.outcome
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -37,6 +40,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.zip.ZipFile
+import kotlin.coroutines.coroutineContext
 
 data class SteamUiState(
     val login: SteamLoginState = SteamLoginState.LoggedOut,
@@ -70,6 +75,7 @@ class SteamViewModel(
 ) : ViewModel() {
 
     private val extra = MutableStateFlow(SteamUiState())
+    private var downloadJob: Job? = null
 
     val uiState: StateFlow<SteamUiState> =
         combine(session.state, downloader.state, downloader.effort, extra) { login, dl, effort, e ->
@@ -110,6 +116,7 @@ class SteamViewModel(
 
     fun logout() {
         downloader.cancel()
+        downloadJob?.cancel()
         extra.update { it.copy(completedDownload = null, importStatus = null) }
         // Desconectar desliga o sync automático e a presença: a pendência
         // pós-jogo não pode sincronizar sem conta, e a presença morre com o logOff.
@@ -120,7 +127,7 @@ class SteamViewModel(
 
     /**
      * Baixa [game] pela Steam e abre a importação. Para o Celeste baixa também o Everest
-     * estável mais recente; o Terraria é instalado como vem do depot Linux.
+     * estável mais recente; para o Terraria baixa também o tModLoader.
      *
      * Nenhum estado terminal morre em silêncio: `Done` guarda o download
      * concluído no estado (a UI mostra "concluído" + botão) e emite a
@@ -128,7 +135,8 @@ class SteamViewModel(
      * estado é marcado como falha com mensagem.
      */
     fun download(game: SteamGame) {
-        viewModelScope.launch(Dispatchers.IO) {
+        if (downloadJob?.isActive == true) return
+        downloadJob = viewModelScope.launch(Dispatchers.IO) {
             extra.update { it.copy(completedDownload = null, importStatus = null) }
             val stagingRoot = File(
                 appContext.getExternalFilesDir(null) ?: appContext.filesDir,
@@ -139,20 +147,35 @@ class SteamViewModel(
             when (downloader.state.value.outcome()) {
                 SteamDownloadOutcome.NAVIGATE -> {
                     val done = downloader.state.value as SteamDownloadState.Done
-                    val downloadedEverest = if (game == SteamGame.CELESTE) {
-                        extra.update { it.copy(importStatus = appContext.getString(R.string.steam_downloading_everest)) }
-                        try {
-                            downloadLatestEverest(dir.parentFile!!)
-                        } catch (e: Exception) {
-                            AppLog.w(TAG, "Everest 下载失败，仅安装原版 / Everest download failed: ${e.message}")
-                            null
+                    val modLoaderName = if (game == SteamGame.CELESTE) "Everest" else "tModLoader"
+                    val status = if (game == SteamGame.CELESTE) {
+                        R.string.steam_downloading_everest
+                    } else {
+                        R.string.steam_downloading_tmodloader
+                    }
+                    extra.update { it.copy(importStatus = appContext.getString(status)) }
+                    val modLoader = try {
+                        downloadLatestModLoader(dir.parentFile!!, modLoaderName)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        AppLog.w(TAG, "$modLoaderName download failed: ${e.message}")
+                        if (game == SteamGame.TERRARIA) {
+                            downloader.failAfterDownload("$modLoaderName: ${e.message}")
+                            extra.update { it.copy(importStatus = null) }
+                            return@launch
                         }
-                    } else null
-                    val modLoaderPath = downloadedEverest?.path
-                    val everestBuild = downloadedEverest?.build
+                        null
+                    }
+                    if (downloader.state.value !is SteamDownloadState.Done) {
+                        extra.update { it.copy(importStatus = null) }
+                        return@launch
+                    }
+                    val modLoaderPath = modLoader?.path
+                    val everestBuild = modLoader?.build
                     val completed = CompletedDownload(done.directory, modLoaderPath, game.displayName, everestBuild)
                     extra.update { it.copy(importStatus = null, completedDownload = completed) }
-                    AppLog.i(TAG, "Steam download ${game.displayName} complete: ${done.directory} everest=${modLoaderPath != null} build=$everestBuild")
+                    AppLog.i(TAG, "Steam download ${game.displayName} complete: ${done.directory} $modLoaderName=${modLoaderPath != null} build=$everestBuild")
                     _effect.emit(SteamUiEffect.NavigateToImport(done.directory, modLoaderPath, game.displayName, everestBuild))
                 }
                 SteamDownloadOutcome.SHOW_ERROR -> {
@@ -187,6 +210,8 @@ class SteamViewModel(
     fun cancelDownload() {
         AppLog.i(TAG, "Steam download cancel requested")
         downloader.cancel()
+        downloadJob?.cancel()
+        extra.update { it.copy(importStatus = null) }
     }
 
     fun syncCloud(game: SteamGame, direction: SteamCloudDirection = SteamCloudDirection.AUTO) {
@@ -222,17 +247,17 @@ class SteamViewModel(
 
 
     /**
-     * Baixa o Everest estável mais recente para [dir].
+     * Baixa o mod loader estável mais recente para [dir].
      *
      * @return o arquivo baixado e a build identificada pela tag do release
-     *   (`version` é o tagName, ex. `stable-1.6722.0` → build 6722); null
-     *   quando não há release, e build null quando a tag não tem o formato
-     *   verificado — nesse caso o instalador ainda tenta o parse do nome
-     *   do arquivo.
+     *   do Everest (`stable-1.6722.0` → build 6722), quando disponível.
      */
-    private suspend fun downloadLatestEverest(dir: File): DownloadedEverest? = withContext(Dispatchers.IO) {
-        val version = ModLoaderVersionFetcher.fetchVersions("Everest", 1).firstOrNull() ?: return@withContext null
+    private suspend fun downloadLatestModLoader(dir: File, name: String): DownloadedModLoader = withContext(Dispatchers.IO) {
+        val version = checkNotNull(ModLoaderVersionFetcher.fetchVersions(name, 1).firstOrNull()) {
+            "No stable release found"
+        }
         val target = File(dir, version.fileName)
+        val temporary = File(dir, "${version.fileName}.part")
         val conn = URL(version.url).openConnection() as HttpURLConnection
         try {
             conn.instanceFollowRedirects = true
@@ -240,15 +265,29 @@ class SteamViewModel(
             conn.readTimeout = 60_000
             conn.setRequestProperty("User-Agent", "Mozilla/5.0")
             check(conn.responseCode < 400) { "HTTP ${conn.responseCode}" }
-            conn.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
+            conn.inputStream.use { input ->
+                temporary.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        coroutineContext.ensureActive()
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                    }
+                }
+            }
+            ZipFile(temporary).use { zip ->
+                check(zip.size() > 0) { "Empty archive" }
+            }
+            check(temporary.renameTo(target)) { "Could not save ${version.fileName}" }
         } finally {
             conn.disconnect()
+            temporary.delete()
         }
-        DownloadedEverest(target.absolutePath, EverestVersionRecord.parseTag(version.version))
+        DownloadedModLoader(target.absolutePath, if (name == "Everest") EverestVersionRecord.parseTag(version.version) else null)
     }
 
-    /** Everest baixado pela Steam, com a build identificada (quando possível). */
-    private data class DownloadedEverest(val path: String, val build: EverestBuild?)
+    private data class DownloadedModLoader(val path: String, val build: EverestBuild?)
 
     private companion object {
         const val TAG = "SteamViewModel"

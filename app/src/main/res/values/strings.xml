@@ -2157,6 +2157,7 @@
     <string name="steam_open_import">Open import</string>
     <string name="steam_download_cancel">Cancel download</string>
     <string name="steam_downloading_everest">Downloading Everest…</string>
+    <string name="steam_downloading_tmodloader">Downloading tModLoader…</string>
     <string name="steam_download_interrupted">Download ended unexpectedly. Try again.</string>
     <string name="steam_effort_title">Download effort</string>
     <string name="steam_effort_slow">Slow</string>

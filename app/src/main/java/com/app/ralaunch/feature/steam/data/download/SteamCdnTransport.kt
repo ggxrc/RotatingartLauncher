@@ -2,7 +2,6 @@ package com.app.ralaunch.feature.steam.data.download
 
 import `in`.dragonbra.javasteam.steam.cdn.Server
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeout
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
@@ -253,10 +252,12 @@ internal class SteamCdnHttpPool : Closeable {
         destination: ByteArray,
         stripeCount: Int,
         timeoutMs: Long
-    ): Int = withTimeout(timeoutMs) {
+    ): Int {
         val request = Request.Builder().url(url).build()
         val call = stripe(stripeCount).newCall(request)
-        suspendCancellableCoroutine { cont ->
+        // A request timeout is a retryable I/O failure, not coroutine cancellation.
+        call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+        return suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
@@ -313,10 +314,11 @@ internal class SteamCdnHttpPool : Closeable {
         }
     }
 
-    suspend fun fetchBytes(url: HttpUrl, timeoutMs: Long = 30_000L): ByteArray = withTimeout(timeoutMs) {
+    suspend fun fetchBytes(url: HttpUrl, timeoutMs: Long = 30_000L): ByteArray {
         val request = Request.Builder().url(url).build()
         val call = stripe(1).newCall(request)
-        suspendCancellableCoroutine { cont ->
+        call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+        return suspendCancellableCoroutine { cont ->
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {

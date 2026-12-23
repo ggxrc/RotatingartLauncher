@@ -8,13 +8,14 @@ import `in`.dragonbra.javasteam.types.ChunkData
 import `in`.dragonbra.javasteam.types.DepotManifest
 import `in`.dragonbra.javasteam.types.FileData
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -35,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.crypto.spec.SecretKeySpec
+import kotlin.coroutines.coroutineContext
 import com.app.ralaunch.feature.steam.model.SteamDownloadEffort
 import com.app.ralaunch.feature.steam.model.SteamDownloadMetrics
 import com.app.ralaunch.feature.steam.model.SteamEffortProfile
@@ -334,6 +336,8 @@ internal class SteamDepotEngine(
         registerWorkerSpawner: ((Int) -> Unit) -> Unit
     ) = coroutineScope {
         val regularFiles = plan.files.filter { !it.flags.contains(EDepotFileFlag.Directory) }
+        val initialCompletedFiles = completedFiles.get()
+        val initialDownloadedBytes = downloadedBytes.get()
         val oldFilesByName = plan.oldManifest?.files?.associateBy { it.fileName } ?: emptyMap()
 
         // Mark incomplete before touching disk so interrupted runs always re-validate.
@@ -373,7 +377,7 @@ internal class SteamDepotEngine(
                 remainingCount = res.neededChunks.size
             )
             for (chunk in res.neededChunks) {
-                val idBytes = chunk.chunkID ?: continue
+                val idBytes = chunk.chunkID ?: throw IOException("Missing chunk ID in ${res.file.name}")
                 val idHex = SteamChunkProcessor.bytesToHex(idBytes)
                 val entry = chunkMap.getOrPut(idHex) { chunk to ArrayList(1) }
                 entry.second.add(ChunkTarget(fileState, chunk.offset))
@@ -395,9 +399,10 @@ internal class SteamDepotEngine(
             for (task in ordered) taskChannel.trySend(task)
             taskChannel.close()
 
-            val workerScope = CoroutineScope(coroutineContext + SupervisorJob(coroutineContext[kotlinx.coroutines.Job]))
+            val workerJob = SupervisorJob(coroutineContext[kotlinx.coroutines.Job])
+            val workerScope = CoroutineScope(coroutineContext + workerJob)
             val spawnedWorkers = AtomicInteger(0)
-            val firstError = AtomicReference<Throwable?>(null)
+            val completion = CompletableDeferred<Unit>()
             val pendingTasks = AtomicInteger(ordered.size)
 
             fun spawnWorkersUpTo(targetCount: Int) {
@@ -409,7 +414,6 @@ internal class SteamDepotEngine(
                     workerScope.launch(Dispatchers.IO) {
                         try {
                             for (task in taskChannel) {
-                                if (firstError.get() != null) break
                                 ensureActive()
                                 processChunkTask(
                                     task = task,
@@ -433,13 +437,14 @@ internal class SteamDepotEngine(
                                     scope = workerScope,
                                     onActivity = onActivity
                                 )
-                                pendingTasks.decrementAndGet()
+                                if (pendingTasks.decrementAndGet() == 0) completion.complete(Unit)
                             }
                         } catch (e: CancellationException) {
+                            // Cancellation of an individual request must never silently lose a chunk.
+                            completion.completeExceptionally(IOException("Chunk worker cancelled", e))
                             throw e
                         } catch (t: Throwable) {
-                            firstError.compareAndSet(null, t)
-                            workerScope.cancel(CancellationException(t.message, t))
+                            completion.completeExceptionally(t)
                         }
                     }
                 }
@@ -449,10 +454,18 @@ internal class SteamDepotEngine(
             spawnWorkersUpTo(profileProvider().maxConcurrentRequests)
             registerWorkerSpawner { limit -> spawnWorkersUpTo(limit) }
 
-            workerScope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() }
-            workerScope.cancel()
-            firstError.get()?.let { throw it }
+            try {
+                // Await actual work completion, including workers added when effort changes.
+                completion.await()
+            } finally {
+                workerJob.cancelAndJoin()
+            }
         }
+
+        val expectedBytes = regularFiles.sumOf { it.totalSize }
+        val actualBytes = downloadedBytes.get() - initialDownloadedBytes
+        val actualFiles = completedFiles.get() - initialCompletedFiles
+        requireCompleteDepot(plan.depot.depotId, actualFiles, regularFiles.size, actualBytes, expectedBytes)
 
         // Delete files removed between oldManifest and newManifest (never touch mods/Everest).
         if (plan.oldManifest != null) {
@@ -740,7 +753,8 @@ internal class SteamDepotEngine(
                     )
                 }
             } catch (e: CancellationException) {
-                throw e
+                coroutineContext.ensureActive()
+                lastError = e
             } catch (e: SteamHttpException) {
                 lastError = e
                 if (e.statusCode == 401 || e.statusCode == 404) break
@@ -916,5 +930,17 @@ internal class SteamDepotEngine(
         const val TELEMETRY_INTERVAL_MS = 200L
         const val HEDGE_MAX_BYTES = 131_072
         const val THREAD_PRIORITY_BOOSTED = -8
+    }
+}
+
+internal fun requireCompleteDepot(
+    depotId: Int,
+    actualFiles: Int,
+    expectedFiles: Int,
+    actualBytes: Long,
+    expectedBytes: Long
+) {
+    if (actualFiles != expectedFiles || actualBytes != expectedBytes) {
+        throw IOException("Incomplete depot $depotId: $actualFiles/$expectedFiles files, $actualBytes/$expectedBytes bytes")
     }
 }

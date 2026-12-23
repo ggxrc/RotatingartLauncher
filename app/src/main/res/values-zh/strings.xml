@@ -2148,6 +2148,7 @@
     <string name="steam_open_import">打开导入</string>
     <string name="steam_download_cancel">取消下载</string>
     <string name="steam_downloading_everest">正在下载 Everest…</string>
+    <string name="steam_downloading_tmodloader">正在下载 tModLoader…</string>
     <string name="steam_download_interrupted">下载意外结束，请重试。</string>
     <string name="steam_effort_title">下载力度</string>
     <string name="steam_effort_slow">慢速</string>
