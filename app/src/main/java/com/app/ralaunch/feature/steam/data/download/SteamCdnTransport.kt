@@ -279,8 +279,18 @@ internal class SteamCdnHttpPool : Closeable {
                             }
                             val source = body.source()
                             val readTotal = if (expectedLength > 0) {
-                                source.readFully(destination, 0, expectedLength)
-                                expectedLength
+                                var total = 0
+                                while (total < expectedLength) {
+                                    val r = source.read(destination, total, expectedLength - total)
+                                    if (r == -1) {
+                                        throw SteamHttpException(
+                                            resp.code,
+                                            "Truncated chunk body (got $total, expected $expectedLength)"
+                                        )
+                                    }
+                                    total += r
+                                }
+                                total
                             } else {
                                 var total = 0
                                 while (total < destination.size) {

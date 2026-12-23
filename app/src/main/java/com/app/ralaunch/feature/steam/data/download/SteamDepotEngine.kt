@@ -446,7 +446,7 @@ internal class SteamDepotEngine(
             }
 
             emitStatus("Downloading depot ${plan.depot.depotId}")
-            spawnWorkersUpTo(currentProfileRef.get().maxConcurrentRequests)
+            spawnWorkersUpTo(profileProvider().maxConcurrentRequests)
             registerWorkerSpawner { limit -> spawnWorkersUpTo(limit) }
 
             workerScope.coroutineContext[kotlinx.coroutines.Job]?.children?.forEach { it.join() }
