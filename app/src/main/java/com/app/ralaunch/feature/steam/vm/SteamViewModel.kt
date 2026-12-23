@@ -1,11 +1,11 @@
 package com.app.ralaunch.feature.steam.vm
 
 import android.content.Context
-import android.os.Environment
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.app.ralaunch.R
 import com.app.ralaunch.core.logging.AppLog
+import com.app.ralaunch.core.platform.AppConstants
 import com.app.ralaunch.feature.gog.domain.ModLoaderVersionFetcher
 import com.app.ralaunch.feature.installer.EverestBuild
 import com.app.ralaunch.feature.installer.EverestVersionRecord
@@ -128,10 +128,11 @@ class SteamViewModel(
     fun download(game: SteamGame) {
         viewModelScope.launch(Dispatchers.IO) {
             extra.update { it.copy(completedDownload = null, importStatus = null) }
-            val dir = File(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-                "Steam/${game.displayName}"
+            val stagingRoot = File(
+                appContext.getExternalFilesDir(null) ?: appContext.filesDir,
+                AppConstants.Dirs.STEAM_DOWNLOADS
             )
+            val dir = File(stagingRoot, game.displayName)
             downloader.download(game, dir)
             when (downloader.state.value.outcome()) {
                 SteamDownloadOutcome.NAVIGATE -> {
@@ -167,6 +168,10 @@ class SteamViewModel(
     /** Reabre a importação de um download já concluído (botão da UI de Done). */
     fun openCompletedDownload() {
         val completed = uiState.value.completedDownload ?: return
+        if (!File(completed.directory).isDirectory) {
+            extra.update { it.copy(completedDownload = null) }
+            return
+        }
         viewModelScope.launch {
             AppLog.i(TAG, "Reopening completed Steam download: ${completed.directory}")
             _effect.emit(SteamUiEffect.NavigateToImport(completed.directory, completed.modLoaderPath, completed.gameName, completed.everestBuild))

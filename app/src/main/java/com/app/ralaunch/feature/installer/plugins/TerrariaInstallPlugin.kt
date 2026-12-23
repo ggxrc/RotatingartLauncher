@@ -246,8 +246,7 @@ class TerrariaInstallPlugin : BaseInstallPlugin() {
      */
     private fun copySteamDirectory(sourceDir: File, outputDir: File): File? = try {
         val target = File(outputDir, "Terraria")
-        sourceDir.copyRecursively(target, overwrite = true)
-        target
+        if (installSteamDirectory(sourceDir, target)) target else null
     } catch (e: Exception) {
         AppLog.e(TAG, "复制 Steam 版 Terraria 失败 / Failed to copy Steam Terraria", e)
         null

@@ -70,6 +70,7 @@ import okio.buffer
 import org.apache.commons.lang3.SystemUtils
 import java.io.Closeable
 import java.io.IOException
+import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.lang.IllegalStateException
 import java.time.Instant
@@ -169,7 +170,7 @@ class DepotDownloader @JvmOverloads constructor(
 
     private var processingChannel = Channel<DownloadItem>(Channel.UNLIMITED)
 
-    private val networkChunkChannel = Channel<NetworkChunkItem>(16)
+    private val networkChunkChannel = Channel<NetworkChunkItem>((maxDownloads * 2).coerceAtLeast(16))
 
     private val pendingChunks = AtomicInteger(0)
 
@@ -187,6 +188,7 @@ class DepotDownloader @JvmOverloads constructor(
         val fileData: FileData,
         val chunk: ChunkData,
         val totalChunksForFile: Int,
+        val directSingleChunkWrite: Boolean = false,
     )
 
     @Suppress("ArrayInDataClass")
@@ -200,6 +202,7 @@ class DepotDownloader @JvmOverloads constructor(
         val fileStreamData: FileStreamData,
         val chunk: ChunkData,
         val chunkBuffer: ByteArray,
+        val directSingleChunkWrite: Boolean = false,
     )
 
     @Suppress("ArrayInDataClass")
@@ -212,6 +215,7 @@ class DepotDownloader @JvmOverloads constructor(
         val chunk: ChunkData,
         val decompressed: Int,
         val decompressedBuffer: ByteArray,
+        val directSingleChunkWrite: Boolean = false,
     )
 
     private data class DirectoryResult(val success: Boolean, val installDir: Path?)
@@ -269,7 +273,8 @@ class DepotDownloader @JvmOverloads constructor(
                         depotFilesData = item.depotFilesData,
                         file = item.fileData,
                         fileStreamData = item.fileStreamData,
-                        chunk = item.chunk
+                        chunk = item.chunk,
+                        directSingleChunkWrite = item.directSingleChunkWrite,
                     )
                 )
             }.flowOn(Dispatchers.IO)
@@ -1102,13 +1107,15 @@ class DepotDownloader @JvmOverloads constructor(
         }
 
         val stagingDir = depot.installDir / STAGING_DIR
+        if (filesystem.exists(stagingDir)) {
+            stagingDir.toFile().deleteRecursively()
+        }
 
-        val filesAfterExclusions = coroutineScope {
-            newManifest.files.filter { file ->
-                async { testIsFileIncluded(file.fileName) }.await()
-            }
+        val filesAfterExclusions = newManifest.files.filter { file ->
+            testIsFileIncluded(file.fileName)
         }
         val allFileNames = HashSet<String>(filesAfterExclusions.size)
+        val createdDirs = HashSet<Path>()
 
         // Pre-process
         filesAfterExclusions.forEachIndexed { index, file ->
@@ -1122,15 +1129,17 @@ class DepotDownloader @JvmOverloads constructor(
             allFileNames.add(file.fileName)
 
             val fileFinalPath = depot.installDir / file.fileName
-            val fileStagingPath = stagingDir / file.fileName
 
             if (file.flags.contains(EDepotFileFlag.Directory)) {
-                filesystem.createDirectories(fileFinalPath)
-                filesystem.createDirectories(fileStagingPath)
+                if (createdDirs.add(fileFinalPath)) {
+                    filesystem.createDirectories(fileFinalPath)
+                }
             } else {
                 // Some manifests don't explicitly include all necessary directories
-                filesystem.createDirectories(fileFinalPath.parent!!)
-                filesystem.createDirectories(fileStagingPath.parent!!)
+                val parent = fileFinalPath.parent!!
+                if (createdDirs.add(parent)) {
+                    filesystem.createDirectories(parent)
+                }
 
                 downloadCounter.completeDownloadSize += file.totalSize
                 depotCounter.completeDownloadSize += file.totalSize
@@ -1164,7 +1173,7 @@ class DepotDownloader @JvmOverloads constructor(
         val files = depotFilesData.filteredFiles.filter { !it.flags.contains(EDepotFileFlag.Directory) }
 
         coroutineScope {
-            files.chunked(maxDownloads).forEach { batch ->
+            files.chunked((maxDownloads * 2).coerceAtLeast(16)).forEach { batch ->
                 batch.map { file ->
                     async {
                         downloadSteam3DepotFile(downloadCounter, depotFilesData, file)
@@ -1245,25 +1254,38 @@ class DepotDownloader @JvmOverloads constructor(
         val fileFinalPath = depot.installDir / file.fileName
         val fileStagingPath = stagingDir / file.fileName
 
-        // This may still exist if the previous run exited before cleanup
-        if (filesystem.exists(fileStagingPath)) {
-            filesystem.delete(fileStagingPath)
-        }
-
         var neededChunks: MutableList<ChunkData>? = null
+        var directSingleChunkWrite = false
         val fileDidExist = filesystem.exists(fileFinalPath)
         if (!fileDidExist) {
-            logger?.debug("Pre-allocating: $fileFinalPath")
-            notifyListeners { it.onStatusUpdate("Allocating file: ${file.fileName}") }
-
-            // create new file. need all chunks
-            try {
-                // okio resize can OOM for large files on android.
-                RandomAccessFile(fileFinalPath.toFile(), "rw").use {
-                    it.setLength(file.totalSize)
+            if (file.chunks.isEmpty()) {
+                fileFinalPath.toFile().createNewFile()
+                if (file.flags.contains(EDepotFileFlag.Executable)) {
+                    fileFinalPath.toFile().setExecutable(true)
                 }
-            } catch (e: IOException) {
-                throw DepotDownloaderException("Failed to allocate file $fileFinalPath: ${e.message}")
+                val percentage = synchronized(depotDownloadCounter) {
+                    depotDownloadCounter.sizeDownloaded.toFloat() / depotDownloadCounter.completeDownloadSize
+                }
+                notifyListeners { it.onFileCompleted(depot.depotId, fileFinalPath.toString(), percentage) }
+                return@withContext
+            }
+
+            if (file.chunks.size == 1 && file.chunks[0].offset == 0L) {
+                // Skip pre-allocation and double open/close for fresh single-chunk files.
+                directSingleChunkWrite = true
+            } else {
+                logger?.debug("Pre-allocating: $fileFinalPath")
+                notifyListeners { it.onStatusUpdate("Allocating file: ${file.fileName}") }
+
+                // create new file. need all chunks
+                try {
+                    // okio resize can OOM for large files on android.
+                    RandomAccessFile(fileFinalPath.toFile(), "rw").use {
+                        it.setLength(file.totalSize)
+                    }
+                } catch (e: IOException) {
+                    throw DepotDownloaderException("Failed to allocate file $fileFinalPath: ${e.message}")
+                }
             }
 
             neededChunks = ArrayList(file.chunks)
@@ -1322,6 +1344,7 @@ class DepotDownloader @JvmOverloads constructor(
                     if (!hashMatches || neededChunks.isNotEmpty() ||
                         filesystem.metadata(fileFinalPath).size != file.totalSize
                     ) {
+                        fileStagingPath.parent?.let { filesystem.createDirectories(it) }
                         filesystem.atomicMove(fileFinalPath, fileStagingPath)
 
                         try {
@@ -1402,15 +1425,17 @@ class DepotDownloader @JvmOverloads constructor(
         }
 
         val fileIsExecutable = file.flags.contains(EDepotFileFlag.Executable)
-        if (fileIsExecutable &&
-            (!fileDidExist || oldManifestFile == null || !oldManifestFile.flags.contains(EDepotFileFlag.Executable))
-        ) {
-            fileFinalPath.toFile().setExecutable(true)
-        } else if (!fileIsExecutable &&
-            oldManifestFile != null &&
-            oldManifestFile.flags.contains(EDepotFileFlag.Executable)
-        ) {
-            fileFinalPath.toFile().setExecutable(false)
+        if (!directSingleChunkWrite) {
+            if (fileIsExecutable &&
+                (!fileDidExist || oldManifestFile == null || !oldManifestFile.flags.contains(EDepotFileFlag.Executable))
+            ) {
+                fileFinalPath.toFile().setExecutable(true)
+            } else if (!fileIsExecutable &&
+                oldManifestFile != null &&
+                oldManifestFile.flags.contains(EDepotFileFlag.Executable)
+            ) {
+                fileFinalPath.toFile().setExecutable(false)
+            }
         }
 
         val fileStreamData = FileStreamData(
@@ -1429,6 +1454,7 @@ class DepotDownloader @JvmOverloads constructor(
                     fileData = file,
                     chunk = chunk,
                     totalChunksForFile = neededChunks!!.size,
+                    directSingleChunkWrite = directSingleChunkWrite,
                 )
             )
         }
@@ -1440,6 +1466,7 @@ class DepotDownloader @JvmOverloads constructor(
         file: FileData,
         fileStreamData: FileStreamData,
         chunk: ChunkData,
+        directSingleChunkWrite: Boolean = false,
     ): DecompressItem = withContext(Dispatchers.IO) {
         ensureActive()
 
@@ -1541,6 +1568,7 @@ class DepotDownloader @JvmOverloads constructor(
             fileStreamData = fileStreamData,
             chunk = chunk,
             chunkBuffer = chunkBuffer,
+            directSingleChunkWrite = directSingleChunkWrite,
         )
     }
 
@@ -1764,7 +1792,8 @@ class DepotDownloader @JvmOverloads constructor(
                     throw IOException("Failed to decompress ${item.file.fileName} after 3 attempts", error)
                 }
                 item = downloadSteam3DepotFileChunk(
-                    item.downloadCounter, item.depotFilesData, item.file, item.fileStreamData, item.chunk
+                    item.downloadCounter, item.depotFilesData, item.file, item.fileStreamData, item.chunk,
+                    directSingleChunkWrite = item.directSingleChunkWrite
                 )
             }
         }
@@ -1798,6 +1827,7 @@ class DepotDownloader @JvmOverloads constructor(
             chunk = chunk,
             decompressed = written,
             decompressedBuffer = decompressedBuffer,
+            directSingleChunkWrite = item.directSingleChunkWrite,
         )
     }
 
@@ -1814,18 +1844,27 @@ class DepotDownloader @JvmOverloads constructor(
         val written = item.decompressed
         val decompressedBuffer = item.decompressedBuffer
 
-        fileStreamData.fileLock.lock()
-        try {
-            val fileFinalPath = depot.installDir / file.fileName
-            filesystem.openReadWrite(fileFinalPath).use { handle ->
-                handle.write(chunk.offset, decompressedBuffer, 0, written)
+        val fileFinalPath = depot.installDir / file.fileName
+        if (item.directSingleChunkWrite) {
+            FileOutputStream(fileFinalPath.toFile()).use { out ->
+                out.write(decompressedBuffer, 0, written)
             }
-        } finally {
-            fileStreamData.fileLock.unlock()
+        } else {
+            fileStreamData.fileLock.lock()
+            try {
+                filesystem.openReadWrite(fileFinalPath).use { handle ->
+                    handle.write(chunk.offset, decompressedBuffer, 0, written)
+                }
+            } finally {
+                fileStreamData.fileLock.unlock()
+            }
         }
 
         val remainingChunks = fileStreamData.chunksToDownload.decrementAndGet()
         if (remainingChunks == 0) {
+            if (item.directSingleChunkWrite && file.flags.contains(EDepotFileFlag.Executable)) {
+                fileFinalPath.toFile().setExecutable(true)
+            }
 
             // File completed - notify with percentage
             val sizeDownloaded = synchronized(depotDownloadCounter) {

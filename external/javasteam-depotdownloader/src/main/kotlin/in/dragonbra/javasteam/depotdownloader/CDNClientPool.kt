@@ -96,11 +96,16 @@ class CDNClientPool(
         }
     }
 
-    fun getConnection(): Server {
-        val servers = servers.get()
+    companion object {
+        private const val ACTIVE_SERVER_WINDOW = 4
+    }
 
-        val index = nextServer.getAndIncrement()
-        val server = servers[index % servers.size]
+    fun getConnection(): Server {
+        val serverList = servers.get()
+        val window = serverList.size.coerceAtMost(ACTIVE_SERVER_WINDOW)
+
+        val index = Math.floorMod(nextServer.getAndIncrement(), window)
+        val server = serverList[index]
 
         logger?.debug("Getting connection $server")
 
@@ -126,13 +131,15 @@ class CDNClientPool(
 
         logger?.debug("Returning broken connection: $server")
 
-        val servers = servers.get()
-        val currentIndex = nextServer.get()
-
-        if (servers.isNotEmpty() && servers[currentIndex % servers.size] == server) {
-            nextServer.incrementAndGet()
-
-            // TODO: (SK) Add server to ContentServerPenalty
+        servers.updateAndGet { list ->
+            if (list.size <= ACTIVE_SERVER_WINDOW) return@updateAndGet list
+            val idx = list.indexOf(server)
+            if (idx < 0 || idx >= ACTIVE_SERVER_WINDOW) return@updateAndGet list
+            ArrayList<Server>(list.size).apply {
+                addAll(list.subList(0, idx))
+                addAll(list.subList(idx + 1, list.size))
+                add(server)
+            }
         }
     }
 }

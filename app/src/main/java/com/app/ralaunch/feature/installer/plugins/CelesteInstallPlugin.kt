@@ -80,11 +80,14 @@ class CelesteInstallPlugin : BaseInstallPlugin() {
 
                 if (!gameStorageRoot.exists()) gameStorageRoot.mkdirs()
 
-                // 解压游戏本体（Steam 来源为目录，直接复制）
+                // 解压游戏本体（Steam 来源为目录，受管暂存目录直接 move，外部目录复制）
                 val extractResult = if (gameFile.isDirectory) {
                     try {
-                        gameFile.copyRecursively(gameStorageRoot, overwrite = true)
-                        GameExtractorUtils.ExtractResult.Success(gameStorageRoot)
+                        if (installSteamDirectory(gameFile, gameStorageRoot)) {
+                            GameExtractorUtils.ExtractResult.Success(gameStorageRoot)
+                        } else {
+                            GameExtractorUtils.ExtractResult.Error("copy failed")
+                        }
                     } catch (e: Exception) {
                         GameExtractorUtils.ExtractResult.Error(e.message ?: "copy failed")
                     }

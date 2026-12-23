@@ -55,12 +55,16 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.OkHttpClient
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import java.io.File
 import java.security.Security
 import java.time.Instant
 import java.util.EnumSet
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Steam 连接与登录会话（JavaSteam）。
@@ -97,6 +101,18 @@ class SteamSession(
                     PreferPort443ServerListProvider(
                         FileServerListProvider(File(appContext.filesDir, "steam_servers.bin"))
                     )
+                )
+                .withHttpClient(
+                    OkHttpClient.Builder()
+                        .dispatcher(Dispatcher().apply {
+                            maxRequests = 64
+                            maxRequestsPerHost = 16
+                        })
+                        .connectionPool(ConnectionPool(16, 5, TimeUnit.MINUTES))
+                        .connectTimeout(15, TimeUnit.SECONDS)
+                        .readTimeout(30, TimeUnit.SECONDS)
+                        .writeTimeout(30, TimeUnit.SECONDS)
+                        .build()
                 )
                 .withConnectionTimeout(CONNECT_TIMEOUT_MS)
         })

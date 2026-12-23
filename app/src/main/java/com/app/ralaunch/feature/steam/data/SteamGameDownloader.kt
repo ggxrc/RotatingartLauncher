@@ -194,32 +194,44 @@ class SteamGameDownloader(private val session: SteamSession) {
         // status/percentual precisam ser atômicos como lastActivity.
         val lastStatus = AtomicReference("")
         val lastPercent = AtomicReference(0f)
+        val lastProgressEmit = AtomicLong(0L)
         val markActivity = { lastActivity.set(android.os.SystemClock.elapsedRealtime()) }
+        val emitProgress = { force: Boolean, status: String, percent: Float ->
+            val now = android.os.SystemClock.elapsedRealtime()
+            val prev = lastProgressEmit.get()
+            if (force || now - prev >= PROGRESS_EMIT_INTERVAL_MS) {
+                if (force || lastProgressEmit.compareAndSet(prev, now)) {
+                    onProgress(status, percent)
+                }
+            }
+        }
 
         val listener = object : IDownloadListener {
             override fun onStatusUpdate(message: String) {
                 markActivity()
                 lastStatus.set(message)
-                onProgress(message, lastPercent.get())
+                emitProgress(false, message, lastPercent.get())
             }
 
             override fun onChunkCompleted(depotId: Int, depotPercentComplete: Float, compressedBytes: Long, uncompressedBytes: Long) {
                 markActivity()
-                lastPercent.set(depotPercentComplete.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: lastPercent.get())
-                onProgress(lastStatus.get(), lastPercent.get())
+                val pct = depotPercentComplete.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: lastPercent.get()
+                lastPercent.set(pct)
+                emitProgress(false, lastStatus.get(), pct)
             }
 
             override fun onFileCompleted(depotId: Int, fileName: String, depotPercentComplete: Float) {
                 markActivity()
                 val status = "Ready: ${File(fileName).name}"
                 lastStatus.set(status)
-                lastPercent.set(depotPercentComplete.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: lastPercent.get())
-                onProgress(status, lastPercent.get())
+                val pct = depotPercentComplete.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: lastPercent.get()
+                lastPercent.set(pct)
+                emitProgress(false, status, pct)
             }
 
             override fun onDownloadCompleted(item: DownloadItem) {
                 markActivity()
-                onProgress("Download complete", 1f)
+                emitProgress(true, "Download complete", 1f)
             }
 
             override fun onDownloadFailed(item: DownloadItem, error: Throwable) {
@@ -300,6 +312,7 @@ class SteamGameDownloader(private val session: SteamSession) {
 
     private companion object {
         const val TAG = "SteamGameDownloader"
+        const val PROGRESS_EMIT_INTERVAL_MS = 150L
         const val CANCELLED_MESSAGE = "Download cancelado"
         const val OOM_MESSAGE =
             "Download ran out of memory. Close other apps and try again; progress already downloaded is kept."
@@ -323,11 +336,11 @@ internal data class SteamDownloadParallelism(
 
         fun forDevice(cores: Int, maxHeapBytes: Long): SteamDownloadParallelism =
             if (maxHeapBytes in 1..LOW_HEAP_THRESHOLD_BYTES) {
-                // Em heaps <= 512 MB, use um único worker VZip e reduza
-                // o número de buffers de rede simultâneos.
-                SteamDownloadParallelism(4, 1, 1)
+                // Bounded queues allow higher network/write concurrency while capping
+                // VZipUtil ThreadLocal buffers (8 MB each) to at most 16 MB on 512 MB heaps.
+                SteamDownloadParallelism(8, cores.coerceIn(1, 2), 4)
             } else {
-                SteamDownloadParallelism(8, cores.coerceIn(2, 8), 1)
+                SteamDownloadParallelism(12, cores.coerceIn(2, 4), 4)
             }
     }
 }

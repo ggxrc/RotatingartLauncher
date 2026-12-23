@@ -23,6 +23,8 @@ object AppConstants {
     object Dirs {
         /** 游戏数据目录 */
         const val GAMES = "games"
+        /** Steam 下载暂存目录（与 games 同在原生 f2fs 上，便于直接 rename 移动） */
+        const val STEAM_DOWNLOADS = "steam_downloads"
         /** 日志目录 */
         const val LOGS = "logs"
         /** 运行时目录 */

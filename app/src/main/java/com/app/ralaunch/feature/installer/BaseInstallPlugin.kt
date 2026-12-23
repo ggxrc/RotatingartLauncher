@@ -1,7 +1,9 @@
 package com.app.ralaunch.feature.installer
 
 import android.content.Context
+import com.app.ralaunch.RaLaunchApp
 import com.app.ralaunch.core.logging.AppLog
+import com.app.ralaunch.core.platform.AppConstants
 import com.app.ralaunch.core.platform.runtime.AssemblyPatcher
 import org.koin.java.KoinJavaComponent
 import com.app.ralaunch.core.model.GameItem
@@ -241,6 +243,29 @@ abstract class BaseInstallPlugin : GameInstallPlugin {
         } catch (e: Exception) {
             AppLog.e(TAG, "MonoMod 安装异常", e)
             false
+        }
+    }
+
+    /**
+     * Installs a downloaded Steam directory into [targetDir].
+     * Uses an O(1) rename when [sourceDir] lives inside the managed native-f2fs
+     * staging directory; falls back to copy+delete on cross-device failure.
+     * External user-picked directories are copied without deleting the source.
+     */
+    protected fun installSteamDirectory(sourceDir: File, targetDir: File): Boolean {
+        val app = RaLaunchApp.getInstance()
+        val stagingRoot = File(app.getExternalFilesDir(null) ?: app.filesDir, AppConstants.Dirs.STEAM_DOWNLOADS).canonicalFile
+        val isManagedStaging = sourceDir.canonicalPath.startsWith(stagingRoot.path + File.separator)
+        if (!isManagedStaging) {
+            return sourceDir.copyRecursively(targetDir, overwrite = true)
+        }
+        targetDir.parentFile?.mkdirs()
+        if (targetDir.isDirectory && targetDir.list().isNullOrEmpty()) {
+            targetDir.delete()
+        }
+        if (sourceDir.renameTo(targetDir)) return true
+        return sourceDir.copyRecursively(targetDir, overwrite = true).also { copied ->
+            if (copied) sourceDir.deleteRecursively()
         }
     }
 
