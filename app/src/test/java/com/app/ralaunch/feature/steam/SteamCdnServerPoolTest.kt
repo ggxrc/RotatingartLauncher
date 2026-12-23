@@ -10,6 +10,12 @@ import org.junit.Test
 
 class SteamCdnServerPoolTest {
 
+    private fun Server.setField(name: String, value: Any?) {
+        val field = Server::class.java.getDeclaredField(name)
+        field.isAccessible = true
+        field.set(this, value)
+    }
+
     private fun makeServer(
         host: String,
         type: String = "SteamCache",
@@ -18,11 +24,11 @@ class SteamCdnServerPoolTest {
         proxy: Boolean = false,
         template: String? = null
     ): Server = Server.fromHostAndPort(host, 443).apply {
-        this.type = type
-        this.weightedLoad = load
-        this.allowedAppIds = allowedApps
-        this.useAsProxy = proxy
-        this.proxyRequestPathTemplate = template
+        setField("type", type)
+        setField("weightedLoad", load)
+        setField("allowedAppIds", allowedApps)
+        setField("useAsProxy", proxy)
+        setField("proxyRequestPathTemplate", template)
     }
 
     @Test

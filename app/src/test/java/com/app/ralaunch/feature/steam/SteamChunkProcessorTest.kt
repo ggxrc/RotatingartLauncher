@@ -45,7 +45,7 @@ class SteamChunkProcessorTest {
         val out = ByteBuffer.allocate(7 + rawProps.size + rawBody.size + 10).order(ByteOrder.LITTLE_ENDIAN)
         out.put('V'.code.toByte()).put('Z'.code.toByte()).put('a'.code.toByte())
         out.putInt(0) // crc/timestamp
-        out.put(rawProps.ifEmpty { props })
+        out.put(if (rawProps.isEmpty()) props else rawProps)
         out.put(rawBody)
         out.putInt(0) // output crc
         out.putInt(raw.size)
