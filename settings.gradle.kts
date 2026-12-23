@@ -26,5 +26,3 @@ dependencyResolutionManagement {
 rootProject.name = "Rotating-art-Launcher"
 
 include(":app")
-include(":javasteam-depotdownloader")
-project(":javasteam-depotdownloader").projectDir = file("external/javasteam-depotdownloader")

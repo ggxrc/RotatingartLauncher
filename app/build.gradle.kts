@@ -155,7 +155,6 @@ dependencies {
     // Steam 客户端 (登录 / Depot 下载 / Steam Cloud)
     implementation(libs.javasteam)
     implementation(libs.okhttp)
-    implementation(project(":javasteam-depotdownloader"))
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.protobuf.java)
     implementation("com.github.luben:zstd-jni:1.5.7-4@aar")

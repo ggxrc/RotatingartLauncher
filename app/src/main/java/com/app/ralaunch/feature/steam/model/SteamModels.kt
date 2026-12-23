@@ -19,9 +19,27 @@ sealed class SteamLoginState {
     data class Failed(val message: String) : SteamLoginState()
 }
 
+data class SteamDownloadMetrics(
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val completedFiles: Int = 0,
+    val totalFiles: Int = 0,
+    val bytesPerSecond: Long = 0L,
+    val filesPerSecond: Float = 0f,
+    val etaSeconds: Long? = null,
+    val activeRequests: Int = 0,
+    val activeHosts: Int = 0,
+    val effort: SteamDownloadEffort = SteamDownloadEffort.NORMAL
+)
+
 sealed class SteamDownloadState {
     data object Idle : SteamDownloadState()
-    data class Running(val status: String, val percent: Float) : SteamDownloadState()
+    data class Running(
+        val status: String,
+        val percent: Float,
+        val metrics: SteamDownloadMetrics = SteamDownloadMetrics(),
+        val gameName: String = ""
+    ) : SteamDownloadState()
     data class Done(val directory: String) : SteamDownloadState()
     data class Failed(val message: String) : SteamDownloadState()
 }

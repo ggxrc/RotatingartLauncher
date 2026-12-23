@@ -213,7 +213,7 @@ val appModule = module {
 
     single { SteamSession(androidContext(), get()) }
 
-    single { SteamGameDownloader(get()) }
+    single { SteamGameDownloader(androidContext(), get(), get()) }
 
     single { SteamAutoSyncCoordinator(androidContext(), get(), get(), get()) }
 

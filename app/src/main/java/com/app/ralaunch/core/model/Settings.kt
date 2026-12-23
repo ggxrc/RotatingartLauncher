@@ -183,7 +183,10 @@ data class AppSettings(
     var selectedMonoRuntimeVersion: String = "",
     /** 选中的 .NET 运行时引擎："dotnet"（CoreCLR）或 "mono" */
     var selectedRuntimeEngine: String = "dotnet",
-    var selectedBox64RuntimeVersion: String = ""
+    var selectedBox64RuntimeVersion: String = "",
+
+    // Steam download effort tier ("slow" | "normal" | "fast" | "max")
+    var steamDownloadEffort: String = "normal"
 ) {
     companion object {
         val Default: AppSettings

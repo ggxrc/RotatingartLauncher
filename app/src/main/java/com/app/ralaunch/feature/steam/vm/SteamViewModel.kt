@@ -15,6 +15,7 @@ import com.app.ralaunch.feature.steam.data.SteamSession
 import com.app.ralaunch.feature.steam.model.CompletedDownload
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
+import com.app.ralaunch.feature.steam.model.SteamDownloadEffort
 import com.app.ralaunch.feature.steam.model.SteamDownloadOutcome
 import com.app.ralaunch.feature.steam.model.SteamDownloadState
 import com.app.ralaunch.feature.steam.model.SteamGame
@@ -40,6 +41,7 @@ import java.net.URL
 data class SteamUiState(
     val login: SteamLoginState = SteamLoginState.LoggedOut,
     val download: SteamDownloadState = SteamDownloadState.Idle,
+    val effort: SteamDownloadEffort = SteamDownloadEffort.NORMAL,
     val cloudBusy: Boolean = false,
     val cloudConflictLocalNewer: Boolean? = null,
     /** Jogo da sincronização em andamento ou do conflito pendente */
@@ -70,8 +72,8 @@ class SteamViewModel(
     private val extra = MutableStateFlow(SteamUiState())
 
     val uiState: StateFlow<SteamUiState> =
-        combine(session.state, downloader.state, extra) { login, dl, e ->
-            e.copy(login = login, download = dl)
+        combine(session.state, downloader.state, downloader.effort, extra) { login, dl, effort, e ->
+            e.copy(login = login, download = dl, effort = effort)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, SteamUiState())
 
     private val _effect = MutableSharedFlow<SteamUiEffect>()
@@ -177,6 +179,9 @@ class SteamViewModel(
             _effect.emit(SteamUiEffect.NavigateToImport(completed.directory, completed.modLoaderPath, completed.gameName, completed.everestBuild))
         }
     }
+
+    /** Updates Steam download effort live (and persists to settings.json). */
+    fun setDownloadEffort(effort: SteamDownloadEffort) = downloader.setEffort(effort)
 
     /** Cancela o download em andamento (botão da UI de Running). */
     fun cancelDownload() {

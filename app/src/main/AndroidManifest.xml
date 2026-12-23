@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- 前台服务权限 (EasyTier VPN) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Refresh-rate overrides are optional and require explicit system/ADB authorization. -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
@@ -130,6 +132,12 @@
             android:theme="@style/Theme.raLaunch"
             android:screenOrientation="unspecified"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|screenLayout|smallestScreenSize|uiMode" />
+
+        <!-- Steam download foreground service (keeps downloads running with screen off) -->
+        <service
+            android:name=".feature.steam.service.SteamDownloadForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
 
         <!-- EasyTier VPN 服务 (联机功能) -->
         <!-- 必须运行在 :game 进程中，与游戏共享 TUN fd -->

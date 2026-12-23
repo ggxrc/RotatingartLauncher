@@ -71,6 +71,7 @@ fun SteamScreenWrapper(
         onGuardCancel = viewModel::cancelGuard,
         onCancelLogin = viewModel::cancelLogin,
         onDownload = viewModel::download,
+        onEffortChange = viewModel::setDownloadEffort,
         onCancelDownload = viewModel::cancelDownload,
         onOpenImport = viewModel::openCompletedDownload,
         modifier = modifier
