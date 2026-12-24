@@ -84,6 +84,12 @@ public static class UgcStore
     private static readonly ConcurrentDictionary<ulong, Filters> Options = new();
     private static readonly ConcurrentDictionary<ulong, byte> Subscribed = new();
 
+    private static readonly Lazy<Task<ulong[]>> InitialSubscriptions = new(() => Task.Run(SubscriptionIds));
+    internal static void LoadSubscriptions()
+    {
+        if (LauncherWorkshop.Connected) _ = InitialSubscriptions.Value;
+    }
+
     private static ulong[] SubscriptionIds()
     {
         if (LauncherWorkshop.Connected)
@@ -519,9 +525,12 @@ public static class UgcStore
             return new object[] { call };
         }
         case "ISteamUGC_GetNumSubscribedItems":
-            return new object[] { (uint)SubscriptionIds().Length };
+            if (!LauncherWorkshop.Connected) return new object[] { (uint)SubscriptionIds().Length };
+            InitialSubscriptions.Value.GetAwaiter().GetResult();
+            return new object[] { (uint)Subscribed.Count };
         case "ISteamUGC_GetSubscribedItems":
         {
+            if (LauncherWorkshop.Connected) InitialSubscriptions.Value.GetAwaiter().GetResult();
             var ids = LauncherWorkshop.Connected ? Subscribed.Keys.ToArray() : SubscriptionIds();
             if (args[1] is not Array array) return new object[] { 0u };
             int count = Math.Min(ids.Length, Math.Min(array.Length, StructKit.AsInt(args[2])));

@@ -111,6 +111,7 @@ public static class NativeBridge
 		switch (name)
 		{
 		case "SteamInternal_SteamAPI_Init":
+            UgcStore.LoadSubscriptions();
 			Console.WriteLine("[bridge] SteamInternal_SteamAPI_Init -> OK");
 			return new object[1] { 0 };
 		case "SteamInternal_GameServer_Init_V2":
@@ -118,6 +119,8 @@ public static class NativeBridge
 			return new object[1] { 0 };
 		case "SteamAPI_Init":
 		case "SteamAPI_InitSafe":
+            UgcStore.LoadSubscriptions();
+            return new object[] { true };
 		case "SteamGameServer_Init":
 			// Steamworks.NET antigo (Terraria vanilla) inicializa por estas entradas e espera bool
 			Console.WriteLine("[bridge] " + name + " -> true");
@@ -143,7 +146,22 @@ public static class NativeBridge
 			return new object[1] { AppId };
 		case "ISteamUtils_IsSteamRunningOnSteamDeck":
 			return new object[1] { false };
-		case "ISteamUser_GetSteamID":
+		case "ISteamApps_GetAppOwner":
+            return new object[] { LauncherWorkshop.SteamId };
+        case "ISteamApps_GetAppInstallDir":
+        {
+            if (LauncherWorkshop.SteamId == 0) return new object[] { 0u };
+            var path = StructKit.AsUInt(args[1]) switch {
+                TERRARIA_APPID => System.IO.Path.GetFullPath(System.IO.Path.Combine(Downloader.InstallDir, "..", "Terraria")),
+                TML_APPID => Downloader.InstallDir,
+                _ => ""
+            };
+            var size = (uint)System.Text.Encoding.UTF8.GetByteCount(path);
+            if (size >= StructKit.AsUInt(args[3])) return new object[] { 0u };
+            StructKit.WriteUtf8ToPtr((nint)args[2], StructKit.AsUInt(args[3]), path);
+            return new object[] { size };
+        }
+        case "ISteamUser_GetSteamID":
 			return new object[1] { LauncherWorkshop.SteamId != 0 ? LauncherWorkshop.SteamId : FAKE_STEAMID };
         case "ISteamUser_BLoggedOn":
             return new object[] { LauncherWorkshop.SteamId != 0 };

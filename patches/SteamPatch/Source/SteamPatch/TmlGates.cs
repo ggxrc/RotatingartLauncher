@@ -58,11 +58,7 @@ public static class TmlGates
 			{
 				Console.WriteLine("[SteamPatch] 未找到 SteamedWraps.Initialize");
 			}
-			if (Environment.GetEnvironmentVariable("RAL_STEAM_KEEP_LEGACY_GATES") != "1")
-			{
-				UnpatchLegacyGate(tml, "Terraria.Social.Steam.WorkshopHelper+QueryHelper+AQueryInstance", "TryGetModDownloadItem", "工坊搜索假成功");
-				UnpatchLegacyGate(tml, "Terraria.ModLoader.Core.ModOrganizer", "DetectAbnormalSteamWorkshopDownloads", "异常下载检测拦截");
-			}
+
 		}
 		catch (Exception ex)
 		{
@@ -106,6 +102,12 @@ public static class TmlGates
 			Type type = Type.GetType("Terraria.Social.Steam.SteamedWraps, tModLoader", throwOnError: false);
 			if (!(type == null))
 			{
+				// The Android fix installs its legacy prefixes after SteamPatch runs.
+				if (Environment.GetEnvironmentVariable("RAL_STEAM_KEEP_LEGACY_GATES") != "1")
+				{
+					UnpatchLegacyGate(type.Assembly, "Terraria.Social.Steam.WorkshopHelper+QueryHelper+AQueryInstance", "TryGetModDownloadItem", "工坊搜索假成功");
+					UnpatchLegacyGate(type.Assembly, "Terraria.ModLoader.Core.ModOrganizer", "DetectAbnormalSteamWorkshopDownloads", "异常下载检测拦截");
+				}
 				object value = type.GetProperty("SteamClient", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);
 				object value2 = type.GetProperty("SteamAvailable", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)?.GetValue(null);
 				object value3 = Type.GetType("Terraria.Social.SocialAPI, tModLoader", throwOnError: false)?.GetProperty("Mode", BindingFlags.Static | BindingFlags.Public)?.GetValue(null);

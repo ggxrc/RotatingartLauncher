@@ -2,6 +2,12 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Security.Cryptography;
 
+if (args.Length == 3 && args[0] == "--workshop")
+{
+    WorkshopTest.Run(args[1], args[2]);
+    return;
+}
+
 if (args.Length != 3) throw new ArgumentException("Usage: SmokeTests <SteamPatch.dll> <lib-directory> <original-Steamworks.NET.dll>");
 string patchPath = Path.GetFullPath(args[0]);
 string libDir = Path.GetFullPath(args[1]);
