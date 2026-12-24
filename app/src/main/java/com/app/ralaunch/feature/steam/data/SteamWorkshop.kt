@@ -45,7 +45,7 @@ class SteamWorkshop(
     internal suspend fun subscriptions(api: PublishedFile, page: Int): CPublishedFile_GetUserFiles_Response {
         val request = CPublishedFile_GetUserFiles_Request.newBuilder()
             .setSteamid(session.steamId64).setAppid(APP_ID)
-            .setType("subscribed").setPage(page).setNumperpage(PAGE_SIZE).build()
+            .setType("mysubscriptions").setPage(page).setNumperpage(PAGE_SIZE).build()
         val result = api.getUserFiles(request).await()
         check(result.result == EResult.OK) { "Steam: ${result.result}" }
         return result.body.build()

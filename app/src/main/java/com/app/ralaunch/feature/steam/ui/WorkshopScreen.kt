@@ -193,7 +193,9 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
                                 }
                                 Text("Instale apenas mods de autores confiáveis. Mods executam código no jogo.",
                                     style = MaterialTheme.typography.bodySmall)
-                                if (!busy && remote.isEmpty()) Text("Nenhum resultado")
+                                if (!busy && message.isEmpty() && remote.isEmpty()) {
+                                    Text(if (tab == 2) "Nenhuma inscrição" else "Nenhum resultado")
+                                }
                             }
                             items(remote) { mod ->
                                 Card(Modifier.fillMaxWidth()) {
