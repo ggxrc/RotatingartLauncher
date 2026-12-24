@@ -39,7 +39,7 @@ class SteamWorkshop(
         }
         val result = api.queryFiles(request.build()).await()
         check(result.result == EResult.OK) { "Steam: ${result.result}" }
-        return result.body
+        return result.body.build()
     }
 
     internal suspend fun subscriptions(api: PublishedFile, page: Int): CPublishedFile_GetUserFiles_Response {
@@ -48,7 +48,7 @@ class SteamWorkshop(
             .setType("subscribed").setPage(page).setNumperpage(PAGE_SIZE).build()
         val result = api.getUserFiles(request).await()
         check(result.result == EResult.OK) { "Steam: ${result.result}" }
-        return result.body
+        return result.body.build()
     }
 
     internal suspend fun details(api: PublishedFile, ids: List<Long>): CPublishedFile_GetDetails_Response {
@@ -58,7 +58,7 @@ class SteamWorkshop(
             .setIncludemetadata(true).setIncludevotes(true).setIncludetags(true).setShortDescription(true)
         val result = api.getDetails(request.build()).await()
         check(result.result == EResult.OK) { "Steam: ${result.result}" }
-        return result.body
+        return result.body.build()
     }
 
     internal suspend fun list(
