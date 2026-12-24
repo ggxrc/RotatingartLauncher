@@ -360,6 +360,12 @@ class MainViewModel(
             return
         }
 
+        if (game.gameId == GameDefinition.TMODLOADER.gameId &&
+            game.gameExePathRelative.endsWith("tModLoader.dll", ignoreCase = true)) {
+            emitEffect(MainUiEffect.Navigate(NavigationEvent.NavigateTo(Screen.Workshop(game.id))))
+            return
+        }
+
         // Celeste with Everest always opens through Olympus (mod manager), which then launches it.
         if (game.gameId == GameDefinition.EVEREST.gameId) {
             emitEffect(MainUiEffect.Navigate(NavigationEvent.NavigateTo(Screen.Olympus(game.id))))

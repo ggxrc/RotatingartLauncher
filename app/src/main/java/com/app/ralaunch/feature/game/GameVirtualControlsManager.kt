@@ -1,6 +1,10 @@
 package com.app.ralaunch.feature.game
 
 import android.app.Activity
+import android.content.Intent
+import com.app.ralaunch.feature.game.ui.sdl2.GameActivitySdl2
+import com.app.ralaunch.feature.installer.GameDefinition
+import com.app.ralaunch.feature.steam.ui.WorkshopActivity
 import android.content.Context
 import android.view.View
 import android.view.ViewGroup
@@ -151,6 +155,12 @@ class GameVirtualControlsManager {
                         packManager = packManager,
                         settingsManager = settings,
                         toggleFloatingBallEvent = toggleFloatingBallEvent,
+                        openWorkshop = if (activity.intent.getStringExtra(GameActivitySdl2.EXTRA_GAME_ID) == GameDefinition.TMODLOADER.gameId) {
+                            {
+                                activity.startActivity(Intent(activity, WorkshopActivity::class.java)
+                                    .putExtra("storageId", activity.intent.getStringExtra(GameActivitySdl2.EXTRA_GAME_STORAGE_ID)))
+                            }
+                        } else null,
                         onExitGame = { onExitGameCallback?.invoke() },
                         onFpsDisplayChanged = { fpsDisplayView?.refreshVisibility() },
                         onEditModeChanged = { inEditMode ->

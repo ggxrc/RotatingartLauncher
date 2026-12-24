@@ -155,6 +155,7 @@ fun rememberFloatingMenuState(
  * 悬浮菜单回调接口
  */
 interface FloatingMenuCallbacks {
+    val workshop: (() -> Unit)? get() = null
     // 通用回调
     fun onAddButton() {}
     fun onAddJoystick() {}
@@ -608,6 +609,15 @@ private fun InGameMenu(
                 )
 
                 HorizontalDivider()
+
+                callbacks.workshop?.let { open ->
+                    MenuRowItem(
+                        icon = Icons.Default.Build,
+                        label = "Steam Workshop",
+                        isActive = false,
+                        onClick = open
+                    )
+                }
 
                 // 退出游戏
                 MenuRowItem(

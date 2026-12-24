@@ -118,8 +118,9 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         }
 
         @JvmStatic
-        fun launch(context: Context, gameStorageId: String, everestGameDir: String? = null) {
+        fun launch(context: Context, gameStorageId: String, everestGameDir: String? = null, gameId: String? = null) {
             val intent = createLaunchIntent(context, gameStorageId).apply {
+                gameId?.let { putExtra(EXTRA_GAME_ID, it) }
                 everestGameDir?.let { putExtra(EXTRA_EVEREST_GAME_DIR, it) }
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }

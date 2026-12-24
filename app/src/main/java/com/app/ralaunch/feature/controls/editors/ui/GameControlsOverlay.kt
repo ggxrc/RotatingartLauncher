@@ -51,6 +51,7 @@ fun GameControlsOverlay(
     settingsManager: SettingsAccess,
     toggleFloatingBallEvent: SharedFlow<Unit>,
     onExitGame: () -> Unit,
+    openWorkshop: (() -> Unit)? = null,
     onFpsDisplayChanged: (Boolean) -> Unit = {},
     onEditModeChanged: (Boolean) -> Unit = {},
     onActiveAreaChanged: (android.graphics.RectF?) -> Unit = {},
@@ -200,6 +201,7 @@ fun GameControlsOverlay(
     // 回调实现
     val callbacks = remember(controlLayoutView, packManager, settingsManager, context) {
         object : FloatingMenuCallbacks {
+            override val workshop = openWorkshop
             override fun onAddButton() {
                 val layout = controlLayoutView.currentLayout ?: ControlLayout().also {
                     it.controls = mutableListOf()

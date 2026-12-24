@@ -78,7 +78,8 @@ class GameLaunchManager(private val context: Context) {
         GameActivitySdl2.launch(
             context = context,
             gameStorageId = game.id,
-            everestGameDir = everestGameDir
+            everestGameDir = everestGameDir,
+            gameId = game.gameId.takeIf { gameFile.name.equals("tModLoader.dll", true) }
         )
         return true
     }

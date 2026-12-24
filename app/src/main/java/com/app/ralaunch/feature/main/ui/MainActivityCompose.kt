@@ -125,6 +125,7 @@ import com.app.ralaunch.feature.main.ui.background.BackgroundType
 import com.app.ralaunch.feature.main.vm.MainViewModel
 import com.app.ralaunch.feature.patch.ui.PatchManagementSubScreen
 import com.app.ralaunch.feature.olympus.ui.OlympusScreen
+import com.app.ralaunch.feature.steam.ui.WorkshopScreen
 import com.app.ralaunch.feature.settings.ui.LogViewerSubScreen
 import com.app.ralaunch.feature.settings.ui.RESTORE_SETTINGS_AFTER_RECREATE_KEY
 import com.app.ralaunch.feature.settings.ui.SettingsCategory
@@ -816,6 +817,11 @@ class MainActivityCompose : BaseActivity() {
                                 PlaceholderScreen(stringResource(R.string.main_game_not_found, targetScreen.storageId))
                             }
                         }
+                        is Screen.Workshop -> WorkshopScreen(
+                            storageId = targetScreen.storageId,
+                            onBack = { navState.goBack() },
+                            onPlay = { onEvent(MainUiEvent.LaunchGameDirectly(targetScreen.storageId)) }
+                        )
                         is Screen.Olympus -> {
                             OlympusScreen(
                                 storageId = targetScreen.storageId,
