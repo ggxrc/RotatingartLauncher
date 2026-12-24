@@ -59,7 +59,6 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
     var side by remember { mutableIntStateOf(0) }
     var portuguese by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(1) }
-    var syncFailed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -90,25 +89,13 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
         }
     }
 
-    fun syncAll(play: Boolean = false) {
+    fun syncAll() {
         runTask {
-            syncFailed = false
-            try {
-                if (!play || steam.canSync()) {
-                    steam.syncSubscribed(this) { title, fraction ->
-                        message = title
-                        progress = fraction
-                    }
-                    message = "Inscrições sincronizadas"
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                message = e.message ?: "Falha na sincronização"
-                syncFailed = play
-                return@runTask
+            steam.syncSubscribed(this) { title, fraction ->
+                message = title
+                progress = fraction
             }
-            if (play) withContext(Dispatchers.Main) { onPlay?.invoke() }
+            message = "Inscrições sincronizadas"
         }
     }
 
@@ -145,7 +132,7 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(if (onPlay == null) "Retomar" else "Voltar") }
                 Text("Steam Workshop", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                if (onPlay != null) Button(enabled = !busy && store != null, onClick = { syncAll(play = true) }) { Text("Jogar") }
+                if (onPlay != null) Button(enabled = !busy, onClick = onPlay) { Text("Jogar") }
             }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 listOf("Instalados", "Buscar", "Inscrições", "Modpacks").forEachIndexed { i, label ->
@@ -159,9 +146,6 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (progress > 0f && busy) Text("Download · ${(100 * progress).toInt()}%")
             if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
-            if (syncFailed && onPlay != null) TextButton(enabled = !busy, onClick = onPlay) {
-                Text("Jogar sem sincronizar")
-            }
             if (onPlay == null) Text("Reinicie o tModLoader para aplicar as alterações.")
             key(tab, page) {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {

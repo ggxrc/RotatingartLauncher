@@ -20,3 +20,7 @@ Last activity: 2026-12-24 - Completed quick task 261224-h6p: Steam Workshop for 
 | 261223-sdw | Rewrite Steam download engine from scratch with 4 live effort levels | 2026-12-23 | pending | complete | [261223-sdw-steam-downloader-rewrite](./quick/261223-sdw-steam-downloader-rewrite/) |
 | 261224-h6p | Steam Workshop for tModLoader before launch and in game | 2026-12-24 | 3aa7c9f7 | complete | [261224-h6p-tmodloader-steam-workshop](./quick/261224-h6p-tmodloader-steam-workshop/) |
 | 5 | Synchronize subscribed tModLoader Workshop mods and install all | 2026-12-24 | 8ae425ef | — | — |
+
+## Pending Tasks / Known Issues
+
+- **tModLoader Workshop storage usage (registered 2026-12-24):** Investigate high disk usage when downloading mods (check for possible duplicates between staging/cache/native Workshop/Mods folders).

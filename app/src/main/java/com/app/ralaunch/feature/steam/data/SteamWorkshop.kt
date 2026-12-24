@@ -100,8 +100,6 @@ class SteamWorkshop(
             .map { WorkshopMod(it.publishedfileid, it.title, it.hcontentFile, account) }
     }
 
-    internal fun canSync(): Boolean = sync.hasSavedSession()
-
     internal suspend fun syncSubscribed(local: TmlMods, status: (String, Float) -> Unit) {
         val api = service()
         val account = session.accountId
