@@ -12,7 +12,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.app.ralaunch.core.di.contract.IGameRepositoryServiceV3
 import com.app.ralaunch.core.platform.runtime.GameLauncher
@@ -28,7 +27,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import java.io.File
-import java.nio.file.Files
 
 // The SDL process opens this activity in the launcher process, which owns the Steam session.
 class WorkshopActivity : ComponentActivity() {
@@ -43,7 +41,6 @@ class WorkshopActivity : ComponentActivity() {
 internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -> Unit)? = null) {
     val games = koinInject<IGameRepositoryServiceV3>()
     val steam = koinInject<SteamWorkshop>()
-    val cache = LocalContext.current.cacheDir
     val scope = rememberCoroutineScope()
     var store by remember { mutableStateOf<TmlMods?>(null) }
     var installed by remember { mutableStateOf(emptyList<String>()) }
@@ -62,6 +59,7 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
     var side by remember { mutableIntStateOf(0) }
     var portuguese by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(1) }
+    var syncFailed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var progress by remember { mutableFloatStateOf(0f) }
@@ -89,6 +87,28 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
             } finally {
                 busy = false
             }
+        }
+    }
+
+    fun syncAll(play: Boolean = false) {
+        runTask {
+            syncFailed = false
+            try {
+                if (!play || steam.canSync()) {
+                    steam.syncSubscribed(this) { title, fraction ->
+                        message = title
+                        progress = fraction
+                    }
+                    message = "Inscrições sincronizadas"
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                message = e.message ?: "Falha na sincronização"
+                syncFailed = play
+                return@runTask
+            }
+            if (play) withContext(Dispatchers.Main) { onPlay?.invoke() }
         }
     }
 
@@ -125,7 +145,7 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = onBack) { Text(if (onPlay == null) "Retomar" else "Voltar") }
                 Text("Steam Workshop", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                if (onPlay != null) Button(enabled = !busy, onClick = onPlay) { Text("Jogar") }
+                if (onPlay != null) Button(enabled = !busy && store != null, onClick = { syncAll(play = true) }) { Text("Jogar") }
             }
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 listOf("Instalados", "Buscar", "Inscrições", "Modpacks").forEachIndexed { i, label ->
@@ -139,6 +159,9 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (progress > 0f && busy) Text("Download · ${(100 * progress).toInt()}%")
             if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.primary)
+            if (syncFailed && onPlay != null) TextButton(enabled = !busy, onClick = onPlay) {
+                Text("Jogar sem sincronizar")
+            }
             if (onPlay == null) Text("Reinicie o tModLoader para aplicar as alterações.")
             key(tab, page) {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -183,6 +206,10 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
                                         Text(if (tab == 1) "Buscar" else "Atualizar inscrições")
                                     }
                                 }
+                                if (tab == 2) Button(
+                                    enabled = !busy && store != null,
+                                    onClick = { syncAll() }
+                                ) { Text("Baixar e instalar todos") }
                                 if (tab == 1) Row(Modifier.horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     WorkshopFilter(sorts, order, !busy) { order = it; browse(1) }
@@ -212,13 +239,8 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
                                             }) { Text(if (tab == 1) "Inscrever-se" else "Cancelar inscrição") }
                                             TextButton(enabled = !busy && mod.manifest != 0L, onClick = {
                                                 runTask {
-                                                    val folder = Files.createTempDirectory(cache.toPath(), "workshop").toFile()
-                                                    try {
-                                                        steam.download(mod, folder) { progress = it }
-                                                        message = "${install(folder, mod.id)} instalado"
-                                                    } finally {
-                                                        folder.deleteRecursively()
-                                                    }
+                                                    steam.install(this, mod) { progress = it }
+                                                    message = "${mod.title} instalado"
                                                 }
                                             }) { Text("Instalar") }
                                         }

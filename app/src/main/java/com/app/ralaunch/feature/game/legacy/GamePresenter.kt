@@ -143,7 +143,11 @@ class GamePresenter : GameContract.Presenter {
         }
         return launchAssembly(
             assemblyPath = assemblyPath,
-            args = if ((identity ?: 0L) > 0) arrayOf("-steam") else emptyArray(),
+            args = if (game.gameId == "tModLoader") {
+                val workshop = assemblyFile.parentFile!!.resolve("steamapps/workshop").apply { mkdirs() }
+                ((if ((identity ?: 0L) > 0) listOf("-steam") else emptyList()) +
+                    listOf("-steamworkshopfolder", workshop.absolutePath)).toTypedArray()
+            } else emptyArray(),
             enabledPatches = enabledPatches,
             rendererOverride = normalizeOptional(game.rendererOverride),
             dotNetRuntimeVersionOverride = normalizeOptional(game.dotNetRuntimeVersionOverride),

@@ -100,6 +100,50 @@ class SteamWorkshop(
             .map { WorkshopMod(it.publishedfileid, it.title, it.hcontentFile, account) }
     }
 
+    internal fun canSync(): Boolean = sync.hasSavedSession()
+
+    internal suspend fun syncSubscribed(local: TmlMods, status: (String, Float) -> Unit) {
+        val api = service()
+        val account = session.accountId
+        val items = linkedMapOf<Long, WorkshopMod>()
+        var page = 1
+        var fetched = 0
+        do {
+            val response = withTimeout(45_000) { retrySteamRead { subscriptions(api, page++) } }
+            check(session.accountId == account)
+            val files = response.publishedfiledetailsList
+            for (file in files) {
+                if (file.consumerAppid == APP_ID && !file.banned && file.publishedfileid > 0) {
+                    items[file.publishedfileid] = WorkshopMod(file.publishedfileid, file.title, file.hcontentFile, account)
+                }
+            }
+            fetched += files.size
+            check(files.isNotEmpty() || fetched >= response.total) { "Lista de inscrições incompleta" }
+        } while (fetched < response.total)
+        val failures = mutableListOf<String>()
+        for ((index, mod) in items.values.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            check(session.accountId == account)
+            try {
+                status("${index + 1}/${items.size} · ${mod.title}", 0f)
+                install(local, mod) { status("${index + 1}/${items.size} · ${mod.title}", it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failures += "${mod.title}: ${e.message}"
+            }
+        }
+        check(failures.isEmpty()) { "Falha em ${failures.size} mod(s): ${failures.joinToString("; ")}" }
+    }
+
+    internal suspend fun install(local: TmlMods, mod: WorkshopMod, progress: (Float) -> Unit) {
+        service(mod.account)
+        if (local.isWorkshopCurrent(mod.id, mod.manifest)) return
+        val folder = local.workshopStaging(mod.id)
+        download(mod, folder, progress)
+        local.installWorkshop(folder, mod.id, mod.manifest)
+    }
+
     internal suspend fun subscribe(mod: WorkshopMod, subscribe: Boolean) = withTimeout(45_000) {
         val api = service(mod.account)
         val result = if (subscribe) {

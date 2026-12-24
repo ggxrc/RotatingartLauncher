@@ -12,6 +12,48 @@ internal class TmlMods(private val mods: File, private val game: File) {
     private val packs = mods.resolve("ModPacks")
     private val workshop = game.resolve("steamapps/workshop/content/1281930")
 
+    fun workshopStaging(id: Long): File {
+        require(id > 0)
+        return game.resolve("steamapps/workshop/.ral_sync/$id")
+    }
+
+    fun isWorkshopCurrent(id: Long, manifest: Long): Boolean {
+        val item = workshop.resolve(id.toString())
+        return manifest != 0L && item.resolve(".ral-manifest.json").takeIf { it.isFile }
+            ?.readText()?.let { runCatching { Json.decodeFromString<String>(it) }.getOrNull() } ==
+            manifest.toString() && item.resolve("workshop.json").isFile &&
+            item.walkTopDown().any { it.isFile && it.extension == "tmod" }
+    }
+
+    fun installWorkshop(folder: File, id: Long, manifest: Long) {
+        require(id > 0 && manifest != 0L)
+        require(folder.resolve("workshop.json").isFile) { "Manifesto workshop.json ausente" }
+        val files = folder.walkTopDown().filter { it.isFile && it.extension == "tmod" }.toList()
+        require(files.isNotEmpty()) { "Nenhum mod no download" }
+        val names = files.map { header(it).first }.toSet()
+        val item = workshop.resolve(id.toString())
+        val backup = folder.parentFile!!.resolve("$id.backup")
+        workshop.mkdirs()
+        if (backup.exists()) {
+            if (!item.exists()) Files.move(backup.toPath(), item.toPath())
+            else check(backup.deleteRecursively()) { "Falha ao limpar backup" }
+        }
+        folder.resolve(".ral-manifest.json").writeText(Json.encodeToString(manifest.toString()))
+        if (item.exists()) Files.move(item.toPath(), backup.toPath())
+        try {
+            Files.move(folder.toPath(), item.toPath())
+        } catch (e: Exception) {
+            if (backup.exists()) Files.move(backup.toPath(), item.toPath())
+            throw e
+        }
+        backup.deleteRecursively()
+        // Migrate only the copies installed by the previous RAL Workshop manager.
+        val legacy = mods.resolve("Workshop-$id.tmod")
+        if (legacy.isFile && runCatching { header(legacy).first }.getOrNull() in names) {
+            legacy.delete()
+        }
+    }
+
     fun installed(): List<String> {
         val files = mods.listFiles().orEmpty().asSequence() + workshop.walkTopDown()
         return files.filter { it.isFile && it.extension == "tmod" }
