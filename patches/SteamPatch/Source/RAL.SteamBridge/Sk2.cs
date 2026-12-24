@@ -264,9 +264,22 @@ public static class Sk2
 		return LoggedOn;
 	}
 
-	public static QueryResult Query(uint page, string search, uint numPerPage, uint sortMode, string cursor = null)
-	{
-		if (!WaitLoggedOn(90000))
+	public static QueryResult Query(uint page, string search, uint numPerPage, uint sortMode, string cursor = null,
+        string[] tags = null, string name = "", int days = 7)
+    {
+        if (LauncherWorkshop.Connected)
+        {
+            // Steamworks EUGCQuery and PublishedFile query_type differ for these ranks.
+            int sort = sortMode switch { 11 => 12, 12 => 9, 19 => 21, 1 => 1, 3 => 3, _ => 0 };
+            var body = LauncherWorkshop.Read<CPublishedFile_QueryFiles_Response>(new {
+                op = "search", search, page, sort, tags = tags ?? Array.Empty<string>(), name, days, cursor = cursor ?? ""
+            });
+            return new QueryResult {
+                Items = body.publishedfiledetails.Select(Map).ToList(),
+                Total = body.total, NextCursor = body.next_cursor ?? "*"
+            };
+        }
+        if (!WaitLoggedOn(90000))
 		{
 			Console.WriteLine("[sk2] 90s 未能登入，放弃: " + Status);
 			return new QueryResult();
@@ -324,7 +337,10 @@ public static class Sk2
 
 	public static List<WsItem> Details(IEnumerable<ulong> ids)
 	{
-		if (!WaitLoggedOn(20000))
+		if (LauncherWorkshop.Connected)
+            return LauncherWorkshop.Read<CPublishedFile_GetDetails_Response>(new { op = "details", ids = ids.ToArray() })
+                .publishedfiledetails.Select(Map).ToList();
+        if (!WaitLoggedOn(20000))
 		{
 			return new List<WsItem>();
 		}

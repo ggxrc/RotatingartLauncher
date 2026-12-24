@@ -32,7 +32,7 @@ internal class StartupHook
 			string patchDir = Path.GetDirectoryName(typeof(StartupHook).Assembly.Location) ?? ".";
 			AssemblyLoadContext.Default.Resolving += EmbeddedAssemblies.Resolve;
 			Console.WriteLine("========================================");
-			Console.WriteLine("[SteamPatch] RAL Steam Workshop 支持（匿名 Steam3 + 真实下载）");
+			Console.WriteLine("[SteamPatch] RAL Steam Workshop (launcher session or anonymous)");
 			Console.WriteLine("[SteamPatch] 补丁目录: " + patchDir);
 			Console.WriteLine("========================================");
 			Environment.SetEnvironmentVariable("RAL_STEAM_PATCH_DIR", patchDir);

@@ -52,6 +52,10 @@ jobs:
           # 浅克隆节省时间和空间
           fetch-depth: 1
 
+      - name: Package Steam Workshop bridge
+        shell: pwsh
+        run: ./patches/SteamPatch/build.ps1
+
       # 多级缓存策略：Gradle Wrapper
       - name: Cache Gradle Wrapper
         uses: actions/cache@v4

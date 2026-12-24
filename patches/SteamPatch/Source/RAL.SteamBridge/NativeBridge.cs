@@ -144,10 +144,15 @@ public static class NativeBridge
 		case "ISteamUtils_IsSteamRunningOnSteamDeck":
 			return new object[1] { false };
 		case "ISteamUser_GetSteamID":
-			return new object[1] { 76561198000000000uL };
+			return new object[1] { LauncherWorkshop.SteamId != 0 ? LauncherWorkshop.SteamId : FAKE_STEAMID };
+        case "ISteamUser_BLoggedOn":
+            return new object[] { LauncherWorkshop.SteamId != 0 };
 		case "ISteamApps_BIsSubscribedApp":
 		case "ISteamApps_BIsSubscribed":
 		case "ISteamApps_BIsAppInstalled":
+            if (LauncherWorkshop.Connected)
+                return new object[] { LauncherWorkshop.SteamId != 0 &&
+                    (args.Length == 1 || StructKit.AsUInt(args[1]) is TML_APPID or TERRARIA_APPID) };
 			return new object[1] { true };
 		case "ISteamApps_GetAppBuildId":
 			return new object[1] { 0 };

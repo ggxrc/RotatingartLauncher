@@ -31,6 +31,7 @@ import com.app.ralaunch.core.logging.AppLog
 import com.app.ralaunch.core.model.ThemeMode
 import com.app.ralaunch.core.platform.runtime.GameLauncher
 import com.app.ralaunch.core.platform.runtime.Sdl2Environment
+import com.app.ralaunch.feature.steam.data.TmlSteamBridge
 import com.app.ralaunch.feature.game.GameVirtualControlsManager
 import com.app.ralaunch.feature.game.legacy.GameContract
 import com.app.ralaunch.feature.game.legacy.GamePresenter
@@ -118,8 +119,9 @@ class GameActivitySdl2 : SDLActivity(), GameContract.View, LifecycleOwner, Saved
         }
 
         @JvmStatic
-        fun launch(context: Context, gameStorageId: String, everestGameDir: String? = null, gameId: String? = null) {
+        fun launch(context: Context, gameStorageId: String, everestGameDir: String? = null, gameId: String? = null, workshopSocket: String? = null) {
             val intent = createLaunchIntent(context, gameStorageId).apply {
+                workshopSocket?.let { putExtra(TmlSteamBridge.EXTRA, it) }
                 gameId?.let { putExtra(EXTRA_GAME_ID, it) }
                 everestGameDir?.let { putExtra(EXTRA_EVEREST_GAME_DIR, it) }
                 if (context !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

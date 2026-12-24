@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -72,6 +73,33 @@ public static class UgcStore
 		Items[it.PubId] = it;
 	}
 
+    private sealed class Filters
+    {
+        internal uint Sort;
+        internal int Days = 7;
+        internal string Name = "";
+        internal List<string> Tags = new();
+    }
+
+    private static readonly ConcurrentDictionary<ulong, Filters> Options = new();
+    private static readonly ConcurrentDictionary<ulong, byte> Subscribed = new();
+
+    private static ulong[] SubscriptionIds()
+    {
+        if (LauncherWorkshop.Connected)
+        {
+            var ids = LauncherWorkshop.Subscriptions();
+            Subscribed.Clear();
+            foreach (var id in ids) Subscribed[id] = 1;
+            return ids;
+        }
+        return Directory.Exists(Downloader.ContentDir)
+            ? Directory.GetDirectories(Downloader.ContentDir)
+                .Select(path => ulong.TryParse(Path.GetFileName(path), out var id) ? id : 0UL)
+                .Where(id => id != 0).ToArray()
+            : Array.Empty<ulong>();
+    }
+
 	public static object[] Handle(string name, string retType, object[] args)
 	{
 		switch (name)
@@ -81,6 +109,7 @@ public static class UgcStore
 		{
 			ulong num3 = ++_nextQuery;
 			QueryResults[num3] = new List<WsItem>();
+            Options[num3] = new Filters { Sort = StructKit.AsUInt(args[1]) };
 			if (name.EndsWith("Page"))
 			{
 				QueryPage[num3] = StructKit.AsUInt(args[5]);
@@ -88,7 +117,7 @@ public static class UgcStore
 			else
 			{
 				QueryPage[num3] = 1u;
-				QueryCursor[num3] = (args[5] as string) ?? "*";
+				QueryCursor[num3] = StructKit.AsString(args[5]);
 			}
 			Console.WriteLine($"[ugc] {name} -> handle=0x{num3:X} ({QueryResults[num3].Count} 条)");
 			return new object[1] { num3 };
@@ -116,7 +145,17 @@ public static class UgcStore
 			Console.WriteLine($"[ugc] CreateQueryUGCDetailsRequest({list3.Count} 个 id) -> handle=0x{num7:X}");
 			return new object[1] { num7 };
 		}
-		case "ISteamUGC_SetSearchText":
+		case "ISteamUGC_AddRequiredTag":
+        case "ISteamUGC_AddRequiredKeyValueTag":
+        case "ISteamUGC_SetRankedByTrendDays":
+        {
+            var filter = Options.GetOrAdd(StructKit.AsULong(args[1]), _ => new Filters());
+            if (name == "ISteamUGC_AddRequiredTag") filter.Tags.Add(StructKit.AsString(args[2]));
+            else if (name == "ISteamUGC_SetRankedByTrendDays") filter.Days = StructKit.AsInt(args[2]);
+            else if (StructKit.AsString(args[2]) == "name") filter.Name = StructKit.AsString(args[3]);
+            return new object[] { true };
+        }
+        case "ISteamUGC_SetSearchText":
 		{
 			ulong key8 = StructKit.AsULong(args[1]);
 			string s3 = StructKit.AsString(args[2]);
@@ -133,7 +172,6 @@ public static class UgcStore
 		case "ISteamUGC_SetReturnKeyValueTags":
 		case "ISteamUGC_SetReturnPlaytimeStats":
 		case "ISteamUGC_SetAllowCachedResponse":
-		case "ISteamUGC_SetRankedByTrendDays":
 		case "ISteamUGC_SetLanguage":
 			return new object[1] { true };
 		case "ISteamUGC_SendQueryUGCRequest":
@@ -202,7 +240,8 @@ public static class UgcStore
 			string search = (QuerySearch.TryGetValue(h, out value5) ? value5 : "");
 			Console.WriteLine($"[ugc] SendQueryUGCRequest(handle=0x{h:X}, page={page}, search='{search}') -> call=0x{call:X}（后台查 Steam）");
 			string value6;
-			string cursor = (QueryCursor.TryGetValue(h, out value6) ? value6 : "*");
+			string cursor = (QueryCursor.TryGetValue(h, out value6) ? value6 : "");
+            var filters = Options.GetOrAdd(h, _ => new Filters());
 			Task.Run(delegate
 			{
 				List<WsItem> items;
@@ -210,7 +249,7 @@ public static class UgcStore
 				string next;
 				try
 				{
-					Sk2.QueryResult queryResult = Sk2.Query(page, search, 50u, 0u, cursor);
+					Sk2.QueryResult queryResult = Sk2.Query(page, search, 50u, filters.Sort, cursor, filters.Tags.ToArray(), filters.Name, filters.Days);
 					items = queryResult.Items;
 					total = queryResult.Total;
 					next = queryResult.NextCursor;
@@ -258,7 +297,16 @@ public static class UgcStore
 		}
 		case "ISteamUGC_ReleaseQueryUGCRequest":
 		{
-			QueryResults.TryRemove(StructKit.AsULong(args[1]), out var _);
+			{
+                var handle = StructKit.AsULong(args[1]);
+                Options.TryRemove(handle, out _);
+                QueryResults.TryRemove(handle, out _);
+                QuerySearch.TryRemove(handle, out _);
+                QueryPage.TryRemove(handle, out _);
+                QueryCursor.TryRemove(handle, out _);
+                QueryIds.TryRemove(handle, out _);
+                QueryIsDetails.TryRemove(handle, out _);
+            }
 			return new object[1] { true };
 		}
 		case "ISteamUGC_GetQueryUGCResult":
@@ -285,7 +333,7 @@ public static class UgcStore
 				StructKit.EnsureArrays(obj);
 				StructKit.SetUtf8(obj, "m_rgchTitle_", wsItem.Title);
 				StructKit.SetUtf8(obj, "m_rgchDescription_", wsItem.Description);
-				StructKit.SetUtf8(obj, "m_rgchTags_", "New Content,Both");
+				StructKit.SetUtf8(obj, "m_rgchTags_", string.Join(",", wsItem.Tags));
 				StructKit.SetUtf8(obj, "m_pchFileName_", wsItem.FileName);
 				StructKit.SetUtf8(obj, "m_rgchURL_", $"https://steamcommunity.com/sharedfiles/filedetails/?id={wsItem.PubId}");
 				return new object[5] { true, null, null, null, obj };
@@ -398,7 +446,9 @@ public static class UgcStore
 			{
 				return new object[1] { 24u };
 			}
-			return new object[1] { Downloader.IsInstalled(id2) ? 5u : 0u };
+			bool installed = Downloader.IsInstalled(id2);
+            bool subscribed = LauncherWorkshop.Connected ? Subscribed.ContainsKey(id2) : installed;
+            return new object[] { (installed ? 4u : 0u) | (subscribed ? 1u : 0u) };
 		}
 		case "ISteamUGC_GetItemInstallInfo":
 		{
@@ -443,26 +493,42 @@ public static class UgcStore
 				StructKit.SetAuto(o, "m_eResult", 1);
 				StructKit.Set(o, "m_bNeedsAction", false);
 			}) };
-		case "ISteamUGC_GetNumSubscribedItems":
-		{
-			int num6 = (Directory.Exists(Downloader.ContentDir) ? Directory.GetDirectories(Downloader.ContentDir).Length : 0);
-			return new object[1] { (uint)num6 };
-		}
-		case "ISteamUGC_GetSubscribedItems":
-		{
-			string[] array = (Directory.Exists(Downloader.ContentDir) ? Directory.GetDirectories(Downloader.ContentDir) : Array.Empty<string>());
-			if (args[2] is Array array2)
-			{
-				for (int i = 0; i < Math.Min(array2.Length, array.Length); i++)
-				{
-					if (ulong.TryParse(Path.GetFileName(array[i]), out var result))
-					{
-						array2.SetValue(StructKit.Make("PublishedFileId_t", "m_PublishedFileId", result), i);
-					}
-				}
-			}
-			return new object[1] { (uint)array.Length };
-		}
+        case "ISteamUGC_SubscribeItem":
+        case "ISteamUGC_UnsubscribeItem":
+        {
+            if (!LauncherWorkshop.Connected) return null;
+            var id = StructKit.AsULong(args[1]);
+            var subscribe = name == "ISteamUGC_SubscribeItem";
+            var call = Dispatch.NewHandle();
+            Task.Run(() => {
+                bool ok = false;
+                try
+                {
+                    LauncherWorkshop.Request(new { op = subscribe ? "subscribe" : "unsubscribe", id });
+                    if (subscribe) Subscribed[id] = 1;
+                    else Subscribed.TryRemove(id, out _);
+                    ok = true;
+                }
+                catch (Exception e) { Console.WriteLine("[ugc] " + e.Message); }
+                Dispatch.QueueWith(call, subscribe ? "RemoteStorageSubscribePublishedFileResult_t" :
+                    "RemoteStorageUnsubscribePublishedFileResult_t", o => {
+                        StructKit.SetAuto(o, "m_eResult", ok ? 1 : 2);
+                        StructKit.SetAuto(o, "m_nPublishedFileId", id);
+                    });
+            });
+            return new object[] { call };
+        }
+        case "ISteamUGC_GetNumSubscribedItems":
+            return new object[] { (uint)SubscriptionIds().Length };
+        case "ISteamUGC_GetSubscribedItems":
+        {
+            var ids = LauncherWorkshop.Connected ? Subscribed.Keys.ToArray() : SubscriptionIds();
+            if (args[1] is not Array array) return new object[] { 0u };
+            int count = Math.Min(ids.Length, Math.Min(array.Length, StructKit.AsInt(args[2])));
+            for (int i = 0; i < count; i++)
+                array.SetValue(StructKit.Make("PublishedFileId_t", "m_PublishedFileId", ids[i]), i);
+            return new object[] { (uint)count };
+        }
 		default:
 			return null;
 		}

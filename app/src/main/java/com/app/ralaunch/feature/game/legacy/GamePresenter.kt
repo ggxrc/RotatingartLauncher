@@ -11,6 +11,7 @@ import com.app.ralaunch.feature.patch.data.PatchManager
 import com.app.ralaunch.core.di.contract.IGameRepositoryServiceV3
 import org.koin.java.KoinJavaComponent
 import com.app.ralaunch.core.logging.AppLog
+import com.app.ralaunch.feature.steam.data.TmlSteamBridge
 import com.app.ralaunch.feature.game.ui.sdl2.GameActivitySdl2
 import java.io.BufferedReader
 import java.io.File
@@ -127,13 +128,26 @@ class GamePresenter : GameContract.Presenter {
             ?.getApplicableAndEnabledPatches(game.gameId, assemblyFile.toPath())
             ?: emptyList()
 
+        val socket = view.getActivityIntent().getStringExtra(TmlSteamBridge.EXTRA)?.takeIf {
+            game.gameId == "tModLoader" && it.startsWith("ral-tml-") &&
+                enabledPatches.any { patch -> patch.manifest.id == "com.app.ralaunch.tmodloader.steam" &&
+                    com.app.ralaunch.feature.patch.data.PatchManifest.compareVersions(patch.manifest.version, "1.1.0") >= 0 }
+        }
+        val identity = socket?.let { TmlSteamBridge.identity(it) }
+        val env = game.gameEnvVars.toMutableMap()
+        env.remove(TmlSteamBridge.EXTRA)
+        env.remove("RAL_STEAM_ID")
+        if (identity != null) {
+            env[TmlSteamBridge.EXTRA] = socket
+            env["RAL_STEAM_ID"] = identity.toString()
+        }
         return launchAssembly(
             assemblyPath = assemblyPath,
-            args = emptyArray(),
+            args = if ((identity ?: 0L) > 0) arrayOf("-steam") else emptyArray(),
             enabledPatches = enabledPatches,
             rendererOverride = normalizeOptional(game.rendererOverride),
             dotNetRuntimeVersionOverride = normalizeOptional(game.dotNetRuntimeVersionOverride),
-            gameEnvVars = game.gameEnvVars
+            gameEnvVars = env
         )
     }
 

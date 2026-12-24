@@ -11,6 +11,7 @@
   <ItemGroup>
     <Reference Include="SteamKit2" HintPath="../../lib/SteamKit2.dll" Private="false" />
     <Reference Include="DepotDownloader" HintPath="../../lib/DepotDownloader.dll" Private="false" />
+    <Reference Include="protobuf-net" HintPath="../../lib/protobuf-net.dll" Private="false" />
     <Reference Include="protobuf-net.Core" HintPath="../../lib/protobuf-net.Core.dll" Private="false" />
   </ItemGroup>
 </Project>

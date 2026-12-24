@@ -25,6 +25,10 @@ jobs:
           submodules: recursive
           lfs: true
 
+      - name: Package Steam Workshop bridge
+        shell: pwsh
+        run: ./patches/SteamPatch/build.ps1
+
       - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:

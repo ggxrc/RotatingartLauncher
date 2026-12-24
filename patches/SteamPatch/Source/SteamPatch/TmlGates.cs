@@ -38,7 +38,17 @@ public static class TmlGates
 		try
 		{
 			_harmony = new Harmony("com.ralaunch.steampatch");
-			MethodInfo methodInfo = tml.GetType("Terraria.Social.Steam.SteamedWraps")?.GetMethod("Initialize", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+			// Restore tML's own ARM64 platform flag after the legacy Android patch initializes.
+            // The launcher checks the Terraria depot and account ownership before passing -steam.
+            if (System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.Arm64 &&
+                ulong.TryParse(Environment.GetEnvironmentVariable("RAL_STEAM_ID"), out var id) && id > 0)
+            {
+                var startup = tml.GetType("Terraria.ModLoader.Engine.InstallVerifier")?.GetMethod("Startup",
+                    BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                if (startup != null)
+                    _harmony.Patch(startup, prefix: new HarmonyMethod(typeof(TmlGates), nameof(RestoreArm64)));
+            }
+            MethodInfo methodInfo = tml.GetType("Terraria.Social.Steam.SteamedWraps")?.GetMethod("Initialize", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
 			if (methodInfo != null)
 			{
 				_harmony.Patch(methodInfo, null, new HarmonyMethod(typeof(TmlGates).GetMethod("AfterSteamInitialize", BindingFlags.Static | BindingFlags.NonPublic)));
@@ -84,7 +94,12 @@ public static class TmlGates
 		}
 	}
 
-	private static void AfterSteamInitialize()
+	private static void RestoreArm64(MethodBase __originalMethod)
+    {
+        __originalMethod.DeclaringType.GetField("IsSteamUnsupported", BindingFlags.NonPublic | BindingFlags.Static)?.SetValue(null, true);
+    }
+
+    private static void AfterSteamInitialize()
 	{
 		try
 		{

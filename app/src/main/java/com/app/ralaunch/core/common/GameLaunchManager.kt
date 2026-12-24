@@ -24,7 +24,7 @@ class GameLaunchManager(private val context: Context) {
         private const val TAG = "GameLaunchManager"
     }
 
-    fun launchGame(game: GameItem): Boolean {
+    fun launchGame(game: GameItem, workshopSocket: String? = null): Boolean {
         AppLog.d(TAG, ">>> launchGame called for: ${game.displayedName}")
         AppLog.i(TAG, "launchGame called for: ${game.displayedName}, path: ${game.gameExePathRelative}")
 
@@ -79,6 +79,7 @@ class GameLaunchManager(private val context: Context) {
             context = context,
             gameStorageId = game.id,
             everestGameDir = everestGameDir,
+            workshopSocket = workshopSocket,
             gameId = game.gameId.takeIf { gameFile.name.equals("tModLoader.dll", true) }
         )
         return true

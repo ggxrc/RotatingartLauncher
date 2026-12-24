@@ -40,6 +40,7 @@ import com.app.ralaunch.feature.gog.domain.ModLoaderConfigManager
 import com.app.ralaunch.feature.gog.vm.GogViewModel
 import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
+import com.app.ralaunch.feature.steam.data.TmlSteamBridge
 import com.app.ralaunch.feature.steam.data.SteamSession
 import com.app.ralaunch.feature.steam.data.SteamWorkshop
 import com.app.ralaunch.feature.steam.data.SteamTokenStore
@@ -215,6 +216,7 @@ val appModule = module {
     single { SteamSession(androidContext(), get()) }
 
     single { SteamGameDownloader(androidContext(), get(), get()) }
+    single { TmlSteamBridge(get(), get(), get(), get()) }
     single { SteamWorkshop(get(), get(), get()) }
 
     single { SteamAutoSyncCoordinator(androidContext(), get(), get(), get()) }
@@ -273,6 +275,7 @@ val appModule = module {
             launcherUpdateChecker = get(),
             steamAutoSync = get(),
             steamGameUpdater = get(),
+            tmlSteam = get(),
             playtimeStore = get()
         )
     }

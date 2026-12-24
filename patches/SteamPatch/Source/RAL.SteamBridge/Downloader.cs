@@ -160,7 +160,12 @@ public static class Downloader
 			{
 				try
 				{
-					EnsureDownloaderInit(job.TmpDir);
+					if (LauncherWorkshop.Connected)
+                    {
+                        LauncherWorkshop.Request(new { op = "download", id = job.PubId }, 1805000);
+                        return;
+                    }
+                    EnsureDownloaderInit(job.TmpDir);
 					ContentDownloader.Config.InstallDirectory = job.TmpDir;
 					ContentDownloader.Config.MaxDownloads = 8;
 					ContentDownloader.Config.VerifyAll = false;

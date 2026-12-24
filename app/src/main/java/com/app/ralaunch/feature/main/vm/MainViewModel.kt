@@ -30,6 +30,7 @@ import com.app.ralaunch.feature.main.contracts.MainUiState
 import com.app.ralaunch.feature.main.update.LauncherUpdateChecker
 import com.app.ralaunch.feature.main.update.LauncherUpdateInfo
 import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
+import com.app.ralaunch.feature.steam.data.TmlSteamBridge
 import com.app.ralaunch.feature.steam.data.SteamGameUpdater
 import com.app.ralaunch.feature.steam.model.SteamCloudDirection
 import com.app.ralaunch.feature.steam.model.SteamCloudResult
@@ -56,6 +57,7 @@ class MainViewModel(
     private val announcementRepositoryService: AnnouncementRepositoryService,
     private val launcherUpdateChecker: LauncherUpdateChecker,
     private val steamAutoSync: SteamAutoSyncCoordinator,
+    private val tmlSteam: TmlSteamBridge,
     private val steamGameUpdater: SteamGameUpdater,
     private val playtimeStore: PlaytimeStore
 ) : ViewModel() {
@@ -111,6 +113,7 @@ class MainViewModel(
             is MainUiEvent.AppResumed -> {
                 _uiState.update { it.copy(isVideoPlaying = true) }
                 checkAppUpdate(force = false)
+                if (!steamAutoSync.isGameProcessRunning()) viewModelScope.launch { tmlSteam.stop() }
                 consumePendingSteamSync()
                 finishPlaytimeSession()
             }
@@ -515,8 +518,9 @@ class MainViewModel(
                 steamAutoSync.markPendingPostGameSync(steamGame)
             }
             val success = try {
-                gameLaunchManager.launchGame(game)
+                gameLaunchManager.launchGame(game, tmlSteam.start(game, viewModelScope))
             } catch (e: ActivityNotFoundException) {
+                tmlSteam.stop()
                 if (steamGame != null) steamAutoSync.clearPending()
                 val message = when (game.launchEngine) {
                     GameEngine.LOVE -> R.string.launch_install_love
@@ -529,6 +533,7 @@ class MainViewModel(
                 false
             }
             if (!success) {
+                tmlSteam.stop()
                 if (steamGame != null) steamAutoSync.clearPending()
                 emitEffect(MainUiEffect.ShowToast(appContext.getString(R.string.game_launch_failed)))
                 return@launch
