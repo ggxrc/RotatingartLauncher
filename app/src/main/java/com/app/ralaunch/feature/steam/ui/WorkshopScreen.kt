@@ -53,6 +53,14 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
     var tab by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var packName by remember { mutableStateOf("") }
+    val sorts = listOf("Relevância", "Populares", "Mais inscritos", "Atualizados", "Recentes")
+    val categories = listOf("Categoria", "New Content", "Utilities", "Quality of Life", "Library",
+        "Translation", "Gameplay Tweaks", "Audio Tweaks", "Visual Tweaks", "Custom World Gen")
+    val sides = listOf("Lado", "Both", "Client", "Server", "NoSync")
+    var order by remember { mutableIntStateOf(0) }
+    var category by remember { mutableIntStateOf(0) }
+    var side by remember { mutableIntStateOf(0) }
+    var portuguese by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(1) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -87,7 +95,13 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
     fun browse(index: Int) {
         remote = emptyList()
         runTask {
-            remote = steam.list(if (tab == 2) null else query.trim(), index)
+            val tags = buildList {
+                if (category != 0) add(categories[category])
+                if (side != 0) add(sides[side])
+                if (portuguese) add("Portuguese")
+            }
+            remote = steam.list(if (tab == 2) null else query.trim(), index,
+                listOf(null, 3, 9, 21, 1)[order], tags)
             page = index
         }
     }
@@ -169,6 +183,14 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
                                         Text(if (tab == 1) "Buscar" else "Atualizar inscrições")
                                     }
                                 }
+                                if (tab == 1) Row(Modifier.horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    WorkshopFilter(sorts, order, !busy) { order = it; browse(1) }
+                                    WorkshopFilter(categories, category, !busy) { category = it; browse(1) }
+                                    WorkshopFilter(sides, side, !busy) { side = it; browse(1) }
+                                    FilterChip(portuguese, { portuguese = !portuguese; browse(1) },
+                                        label = { Text("Português") }, enabled = !busy)
+                                }
                                 Text("Instale apenas mods de autores confiáveis. Mods executam código no jogo.",
                                     style = MaterialTheme.typography.bodySmall)
                                 if (!busy && remote.isEmpty()) Text("Nenhum resultado")
@@ -212,6 +234,22 @@ internal fun WorkshopScreen(storageId: String, onBack: () -> Unit, onPlay: (() -
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkshopFilter(labels: List<String>, index: Int, enabled: Boolean, select: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        FilterChip(index != 0, { expanded = true }, label = { Text(labels[index] + " ▾") }, enabled = enabled)
+        DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
+            labels.forEachIndexed { i, label ->
+                DropdownMenuItem(text = { Text(label) }, onClick = {
+                    expanded = false
+                    select(i)
+                })
             }
         }
     }
