@@ -97,6 +97,7 @@ internal class SteamDepotEngine(
         verify: Boolean,
         gameName: String,
         onActivity: () -> Unit,
+        workshopManifest: Long? = null,
         onProgress: (status: String, percent: Float, metrics: SteamDownloadMetrics) -> Unit
     ): Unit = coroutineScope {
         targetDir.mkdirs()
@@ -187,7 +188,11 @@ internal class SteamDepotEngine(
 
         try {
             emitStatus("Fetching app info for $gameName")
-            val resolvedDepots = metadata.resolveDepots(appId, branch, os, arch, language)
+            val resolvedDepots = if (workshopManifest != null) {
+                listOf(metadata.resolveWorkshop(appId, workshopManifest))
+            } else {
+                metadata.resolveDepots(appId, branch, os, arch, language)
+            }
 
             emitStatus("Finding fastest Steam CDN servers")
             val servers = metadata.fetchServers(this, maxNumServers = 64)
@@ -207,6 +212,15 @@ internal class SteamDepotEngine(
                     scope = this,
                     onStatus = ::emitStatus
                 )
+                if (workshopManifest != null) {
+                    val root = targetDir.canonicalFile
+                    for (entry in newManifest.files) {
+                        val path = File(root, entry.fileName).canonicalFile
+                        require(path.startsWith(root) && path != root && !path.startsWith(configDir.canonicalFile)) {
+                            "Invalid Workshop path"
+                        }
+                    }
+                }
                 val fileNames = newManifest.files.mapTo(HashSet(newManifest.files.size)) { it.fileName }
                 allFileNamesAllDepots.addAll(fileNames)
                 rawPlans.add(

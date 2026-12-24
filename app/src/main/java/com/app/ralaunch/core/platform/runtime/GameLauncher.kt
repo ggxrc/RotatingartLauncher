@@ -452,7 +452,7 @@ object GameLauncher {
      * @return 数据目录的绝对路径
      *         Absolute path to the data directory
      */
-    private fun prepareDataDirectory(assemblyPath: String): String {
+    internal fun prepareDataDirectory(assemblyPath: String): String {
         // 初始回退目录为程序集所在目录
         // Initial fallback is the assembly's parent directory
         var finalDataDir = Path(assemblyPath).parent

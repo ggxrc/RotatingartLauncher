@@ -41,6 +41,7 @@ import com.app.ralaunch.feature.gog.vm.GogViewModel
 import com.app.ralaunch.feature.steam.data.SteamAutoSyncCoordinator
 import com.app.ralaunch.feature.steam.data.SteamGameDownloader
 import com.app.ralaunch.feature.steam.data.SteamSession
+import com.app.ralaunch.feature.steam.data.SteamWorkshop
 import com.app.ralaunch.feature.steam.data.SteamTokenStore
 import com.app.ralaunch.feature.steam.vm.SteamViewModel
 import com.app.ralaunch.feature.init.vm.InitializationViewModel
@@ -214,6 +215,7 @@ val appModule = module {
     single { SteamSession(androidContext(), get()) }
 
     single { SteamGameDownloader(androidContext(), get(), get()) }
+    single { SteamWorkshop(get(), get(), get()) }
 
     single { SteamAutoSyncCoordinator(androidContext(), get(), get(), get()) }
 

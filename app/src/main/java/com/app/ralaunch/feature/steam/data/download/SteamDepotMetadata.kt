@@ -81,6 +81,15 @@ internal class SteamDepotMetadata(
             parentScope = scope
         ).await()
 
+    suspend fun resolveWorkshop(appId: Int, manifestId: Long): ResolvedDepot {
+        require(manifestId != 0L && manifestId != INVALID_MANIFEST_ID)
+        requestAppInfo(appId, force = false)
+        val depot = getAppSection(appId, "depots")?.get("workshopdepot")?.value
+            ?.toIntOrNull()?.takeIf { it > 0 } ?: appId
+        val key = requestDepotKey(depot, appId) ?: throw IOException("Steam denied Workshop depot $depot")
+        return ResolvedDepot(depot, appId, manifestId, "public", key)
+    }
+
     suspend fun resolveDepots(
         appId: Int,
         branch: String,

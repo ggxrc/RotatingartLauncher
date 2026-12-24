@@ -142,6 +142,7 @@ class SteamSession(
     @Volatile private var pendingPassword: Pair<String, String>? = null
 
     val isLoggedIn: Boolean get() = _state.value is SteamLoginState.LoggedIn
+    internal val steamId64: Long get() = STEAM_ID64_BASE + accountId
     fun hasSavedSession(): Boolean = tokenStore.load() != null
 
     /**
@@ -191,7 +192,7 @@ class SteamSession(
         if (!isLoggedIn || accountId == 0L) return emptyMap()
         val unified = steam.getHandler(SteamUnifiedMessages::class.java) ?: return emptyMap()
         val request = CPlayer_GetOwnedGames_Request.newBuilder()
-            .setSteamid(STEAM_ID64_BASE + accountId)
+            .setSteamid(steamId64)
             .setIncludePlayedFreeGames(true)
             .build()
         val response = withTimeout(PLAYTIME_TIMEOUT_MS) {
