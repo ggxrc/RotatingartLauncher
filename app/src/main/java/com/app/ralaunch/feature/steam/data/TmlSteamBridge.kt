@@ -57,8 +57,10 @@ class TmlSteamBridge(
             worker = scope.launch(Dispatchers.IO) {
                 try {
                     while (isActive) {
+                        limit.acquire()
                         val client = socket.accept()
-                        if (client.peerCredentials.uid != Process.myUid() || !limit.tryAcquire()) {
+                        if (client.peerCredentials.uid != Process.myUid()) {
+                            limit.release()
                             client.close()
                             continue
                         }
@@ -116,6 +118,7 @@ class TmlSteamBridge(
         val request = JSONObject(ByteArray(size).also(input::readFully).toString(Charsets.UTF_8))
         check(session.accountId == account && session.isLoggedIn)
         val op = request.getString("op")
+        AppLog.d("TmlSteam", "Workshop request: $op")
         val result = withTimeout(if (op == "download") 1_800_000L else 30_000L) {
             val api = workshop.service(account)
             when (op) {
@@ -143,13 +146,13 @@ class TmlSteamBridge(
                 }
                 "download", "subscribe", "unsubscribe" -> {
                     val id = request.getLong("id")
-                    val file = workshop.details(api, listOf(id)).publishedfiledetailsList.single()
-                    require(file.publishedfileid == id && file.consumerAppid == SteamWorkshop.APP_ID && !file.banned)
-                    val mod = WorkshopMod(id, file.title, file.hcontentFile, account)
+                    val mod = workshop.resolveMod(id, account)
                     if (op == "download") {
                         val target = dir.resolve("steamapps/workshop/.ral_dl/$id")
                         require(target.canonicalFile.startsWith(dir.canonicalFile))
+                        AppLog.i("TmlSteam", "Downloading Workshop item $id")
                         workshop.download(mod, target) {}
+                        AppLog.i("TmlSteam", "Downloaded Workshop item $id")
                     } else {
                         workshop.subscribe(mod, op == "subscribe")
                     }

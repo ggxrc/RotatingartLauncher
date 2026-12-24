@@ -5,6 +5,10 @@ import `in`.dragonbra.javasteam.enums.EResult
 import `in`.dragonbra.javasteam.protobufs.steamclient.SteammessagesPublishedfileSteamclient.*
 import `in`.dragonbra.javasteam.rpc.service.PublishedFile
 import `in`.dragonbra.javasteam.steam.handlers.steamunifiedmessages.SteamUnifiedMessages
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeout
 import java.io.File
@@ -16,6 +20,25 @@ class SteamWorkshop(
     private val sync: SteamAutoSyncCoordinator,
     private val downloader: SteamGameDownloader
 ) {
+    private val manifests = android.util.LruCache<Long, WorkshopMod>(512)
+
+    private fun rememberFiles(files: List<PublishedFileDetails>, account: Long) {
+        for (file in files) {
+            if (file.consumerAppid == APP_ID && !file.banned && file.hcontentFile != 0L) {
+                manifests.put(file.publishedfileid, WorkshopMod(file.publishedfileid, file.title, file.hcontentFile, account))
+            }
+        }
+    }
+
+    internal suspend fun resolveMod(id: Long, account: Long): WorkshopMod {
+        manifests.get(id)?.takeIf { it.account == account }?.let { return it }
+        val file = retrySteamRead {
+            details(service(account), listOf(id)).publishedfiledetailsList.single()
+        }
+        require(file.publishedfileid == id && file.consumerAppid == APP_ID && !file.banned)
+        return WorkshopMod(id, file.title, file.hcontentFile, account)
+    }
+
     internal suspend fun service(account: Long? = null): PublishedFile {
         check(sync.ensureLoggedIn()) { "Conecte a conta Steam em Configurações → Conexões." }
         check(account == null || account == session.accountId) { "Conta alterada. Atualize a lista." }
@@ -37,9 +60,10 @@ class SteamWorkshop(
         if (internalName.isNotBlank()) {
             request.addRequiredKvTagsBuilder().setKey("name").setValue(internalName)
         }
-        val result = api.queryFiles(request.build()).await()
+        val account = session.accountId
+        val result = retrySteamRead { api.queryFiles(request.build()).await() }
         check(result.result == EResult.OK) { "Steam: ${result.result}" }
-        return result.body.build()
+        return result.body.build().also { rememberFiles(it.publishedfiledetailsList, account) }
     }
 
     internal suspend fun subscriptions(api: PublishedFile, page: Int): CPublishedFile_GetUserFiles_Response {
@@ -89,17 +113,37 @@ class SteamWorkshop(
     }
 
     internal suspend fun download(mod: WorkshopMod, target: File, progress: (Float) -> Unit) {
-        service(mod.account)
-        val engine = SteamDepotEngine(checkNotNull(session.client), session.licenses, downloader.effort)
-        engine.downloadApp(
-            APP_ID, target, "public", "windows", "64", "english", true, mod.title,
-            onActivity = {}, workshopManifest = mod.manifest,
-            onProgress = { _, fraction, _ -> progress(fraction) }
-        )
+        retrySteamRead {
+            service(mod.account)
+            val engine = SteamDepotEngine(checkNotNull(session.client), session.licenses, downloader.effort)
+            engine.downloadApp(
+                APP_ID, target, "public", "windows", "64", "english", true, mod.title,
+                onActivity = {}, workshopManifest = mod.manifest,
+                onProgress = { _, fraction, _ -> progress(fraction) }
+            )
+        }
     }
 
     companion object {
         const val APP_ID = 1281930
         const val PAGE_SIZE = 30
+    }
+}
+
+// A timed-out JavaSteam job cancels its future while the caller can still be active.
+internal suspend fun <T> retrySteamRead(read: suspend () -> T): T {
+    repeat(2) { attempt ->
+        try {
+            return read()
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            delay(500L shl attempt)
+        }
+    }
+    try {
+        return read()
+    } catch (e: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        throw java.io.IOException("A Steam não respondeu após três tentativas.", e)
     }
 }
