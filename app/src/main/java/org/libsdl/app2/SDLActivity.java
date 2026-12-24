@@ -1853,6 +1853,15 @@ public class SDLActivity extends Activity implements View.OnSystemUiVisibilityCh
     public static int openURL(String url)
     {
         try {
+            if (url.startsWith("file://")) {
+                // tModLoader's Android patch passes raw directory names, including spaces and #.
+                String path = url.substring("file://".length());
+                if (new java.io.File(path).isDirectory()) {
+                    Intent folder = new Intent(mSingleton, com.app.ralaunch.feature.filebrowser.ui.GameFolderActivity.class);
+                    mSingleton.startActivity(folder.putExtra("folder", path));
+                    return 0;
+                }
+            }
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setData(Uri.parse(url));
 
